@@ -1,0 +1,26 @@
+DOWNLOAD : iwr -useb https://raw.githubusercontent.com/YOURNAME/spicekit/main/install.ps1 | iex
+STATUS : spicekit status
+APPLY : spicekit apply --theme midnight
+1:    spicekit apply --readonly      # lock xpui.spa so updates don't overwrite it
+2:    spicekit apply --force         # patch even while Spotify is running
+3: spicekit update                      # normal update
+APPLY : 
+spicekit update                      # normal update
+spicekit update --check              # just say if a newer version exists
+spicekit update --force              # reinstall even if versions match
+spicekit update --no-restart         # leave Spotify closed
+spicekit update --repo user/spicekit # override the update source
+spicekit update --branch dev         # update from another branch
+spicekit update --zip <url>          # use a specific zip (mirror/testing)
+REINSTALL : spicekit reinstall
+RESTORE : spicekit restore
+UNINSTALL :
+spicekit uninstall               # asks for confirmation
+spicekit uninstall --yes         # no prompt
+spicekit uninstall --keep-backup # keep ~/.spicekit for later
+THEMES : spicekit themes
+EXTENSIONS : spicekit extensions
+HELP :
+spicekit help
+spicekit --help
+spicekit -h

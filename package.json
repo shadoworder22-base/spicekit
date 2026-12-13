@@ -1,0 +1,21 @@
+{
+  "name": "spicekit",
+  "version": "0.23.0",
+  "description": "A minimal Spicetify-style theming and extension injector for the Spotify desktop client.",
+  "main": "src/patcher.js",
+  "bin": {
+    "spicekit": "bin/spicekit.js"
+  },
+  "type": "commonjs",
+  "scripts": {
+    "start": "node bin/spicekit.js"
+  },
+  "dependencies": {
+    "adm-zip": "^0.5.16"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/adrianokokunja012-debug/spicekit.git"
+  },
+  "license": "MIT"
+}

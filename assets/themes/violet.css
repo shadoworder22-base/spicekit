@@ -1,0 +1,54 @@
+/*
+ * violet - Soft violet, the spicekit classic.
+ * Recolours the client through Spotify's CSS custom properties and adds a
+ * soft accent. Least invasive way to restyle the whole UI.
+ */
+
+:root,
+html.spicekit-on {
+  --spicekit-accent: #7c5cff;
+  --spicekit-accent-soft: rgba(124, 92, 255, 0.18);
+
+  --background-base: #0e0e13 !important;
+  --background-elevated-base: #191922 !important;
+  --background-elevated-highlight: #23232f !important;
+  --background-highlight: #20202b !important;
+  --background-tinted-base: rgba(124, 92, 255, 0.08) !important;
+  --background-tinted-highlight: rgba(124, 92, 255, 0.16) !important;
+
+  --text-base: #ececf5 !important;
+  --text-subdued: #9a9ab2 !important;
+  --text-bright-accent: var(--spicekit-accent) !important;
+
+  --essential-bright-accent: var(--spicekit-accent) !important;
+  --essential-subdued: #2a2a38 !important;
+  --decorative-subdued: #26262f !important;
+}
+
+html.spicekit-on body {
+  background:
+    radial-gradient(1200px 400px at 50% -10%, rgba(124, 92, 255, 0.10), transparent 60%),
+    var(--background-base) !important;
+}
+
+/* scrollbars */
+html.spicekit-on ::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+html.spicekit-on ::-webkit-scrollbar-thumb {
+  background: #2c2c3a;
+  border-radius: 8px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+html.spicekit-on ::-webkit-scrollbar-thumb:hover {
+  background: #3a3a4d;
+  background-clip: padding-box;
+}
+
+/* accent on the main controls */
+html.spicekit-on [data-testid="control-button-playpause"],
+html.spicekit-on [data-testid="play-button"] {
+  color: #fff;
+}

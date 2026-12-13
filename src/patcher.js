@@ -1,0 +1,491 @@
+'use strict';
+
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const crypto = require('crypto');
+const AdmZip = require('adm-zip');
+
+const { locate, isSpotifyRunning } = require('./spotify');
+const discord = require('./discord');
+
+const ASSETS = path.join(__dirname, '..', 'assets');
+const RUNTIME = path.join(ASSETS, 'runtime');
+const THEMES = path.join(ASSETS, 'themes');
+const EXTENSIONS = path.join(ASSETS, 'extensions');
+
+const DATA_DIR = path.join(os.homedir(), '.spicekit');
+const BACKUP_SPA = path.join(DATA_DIR, 'xpui.spa.backup');
+const STATE_FILE = path.join(DATA_DIR, 'state.json');
+
+// Marker comments so we can strip old injections cleanly on re-apply.
+const MARK_BEGIN = '<!-- spicekit:begin -->';
+const MARK_END = '<!-- spicekit:end -->';
+
+/* ------------------------------------------------------------------ */
+/* helpers                                                            */
+/* ------------------------------------------------------------------ */
+
+function hashFile(file) {
+  return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+}
+
+function ensureDataDir() {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+}
+
+function readState() {
+  try {
+    return JSON.parse(fs.readFileSync(STATE_FILE, 'utf8'));
+  } catch {
+    return {};
+  }
+}
+
+function writeState(state) {
+  fs.writeFileSync(STATE_FILE, JSON.stringify(state, null, 2));
+}
+
+function listFiles(dir) {
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir).filter((f) => fs.statSync(path.join(dir, f)).isFile());
+}
+
+function listThemes() {
+  return listFiles(THEMES)
+    .filter((f) => f.endsWith('.css'))
+    .map((f) => f.replace(/\.css$/, ''));
+}
+
+function listExtensions() {
+  return listFiles(EXTENSIONS).filter((f) => f.endsWith('.js'));
+}
+
+function titleCase(s) {
+  return s.replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+const EXT_LABELS = {
+  shop: 'Shop',
+  adblock: 'Ad Blocker',
+};
+
+function extLabel(file) {
+  const base = file.replace(/\.js$/, '');
+  return EXT_LABELS[base] || titleCase(base);
+}
+
+/**
+ * The repo this install updates from, when there is one. The installer writes
+ * it to install.json; manual checkouts don't have that file, so the runtime's
+ * online update check is skipped there.
+ */
+function updateRepo() {
+  try {
+    const cfg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'install.json'), 'utf8'));
+    return typeof cfg.repo === 'string' ? cfg.repo : '';
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Walk an extracted tree and return every .html file, best entry-point first.
+ */
+function findHtmlFiles(root) {
+  const out = [];
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (entry.name === 'spicekit') continue; // our own output
+        walk(full);
+      } else if (entry.name.endsWith('.html')) {
+        out.push(full);
+      }
+    }
+  };
+  walk(root);
+  const score = (f) => {
+    const depth = f.split(path.sep).length;
+    const isIndex = path.basename(f).toLowerCase() === 'index.html' ? -1 : 0;
+    return depth * 2 + isIndex; // lower is better
+  };
+  out.sort((a, b) => score(a) - score(b));
+  return out;
+}
+
+/* ------------------------------------------------------------------ */
+/* html injection                                                     */
+/* ------------------------------------------------------------------ */
+
+function buildInjectionTags(extensions) {
+  return [
+    MARK_BEGIN,
+    '<link rel="stylesheet" href="spicekit/theme.css">',
+    '<script src="spicekit/membership.js"></script>',
+    '<script src="spicekit/catalog.js"></script>',
+    '<script src="spicekit/inject.js" defer></script>',
+    ...extensions.map((e) => `<script src="spicekit/extensions/${e}" defer></script>`),
+    MARK_END,
+  ].join('\n');
+}
+
+function escapeRe(s) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function stripOldInjection(html) {
+  const re = new RegExp(`\\n?${escapeRe(MARK_BEGIN)}[\\s\\S]*?${escapeRe(MARK_END)}\\n?`, 'g');
+  return html.replace(re, '');
+}
+
+function injectHtml(html, extensions) {
+  const clean = stripOldInjection(html);
+  const block = buildInjectionTags(extensions);
+
+  if (/<\/head>/i.test(clean)) {
+    return clean.replace(/<\/head>/i, `${block}\n</head>`);
+  }
+  if (/<\/body>/i.test(clean)) {
+    return clean.replace(/<\/body>/i, `${block}\n</body>`);
+  }
+  return `${block}\n${clean}`;
+}
+
+/**
+ * Pull the colours, description and motion flag a theme exposes for its Shop
+ * card. Themes declare colours as CSS custom properties and put their name and
+ * description in the header comment, so this stays generic: drop in any theme
+ * and the Shop renders it.
+ */
+function readThemeMeta(name) {
+  try {
+    const css = fs.readFileSync(path.join(THEMES, `${name}.css`), 'utf8');
+    const grab = (prop) => {
+      const m = css.match(new RegExp('--' + prop + '\\s*:\\s*([^;\\n]+)'));
+      return m ? m[1].replace(/!important/gi, '').trim() : null;
+    };
+    let desc = null;
+    const first = css.match(/\/\*\s*\n?\s*\*\s*([^\n*]+)/);
+    if (first) {
+      const line = first[1].trim();
+      const dash = line.indexOf(' - ');
+      desc = dash >= 0 ? line.slice(dash + 3).trim() : line;
+      if (desc) desc = desc.charAt(0).toUpperCase() + desc.slice(1);
+    }
+    return {
+      accent: grab('spicekit-accent'),
+      accent2: grab('spicekit-accent-2'),
+      background: grab('background-base'),
+      desc,
+      motion: /[;{\s]animation\s*:/.test(css),
+    };
+  } catch {
+    return { accent: null, accent2: null, background: null, desc: null, motion: false };
+  }
+}
+
+/**
+ * The membership record the page reads. Kept as a plain script so it loads
+ * under file:// with no fetch/CORS, exactly like catalog.js.
+ */
+function membershipScript() {
+  const rec = discord.readAuth();
+  let member = null;
+  if (rec && rec.checkedAt) {
+    const expiry = rec.validUntil ? Date.parse(rec.validUntil) : 0;
+    member = {
+      ok: rec.ok === true && rec.guild === discord.GUILD_ID && expiry > Date.now(),
+      guild: rec.guild || null,
+      guildName: rec.guildName || null,
+      userId: rec.userId || null,
+      username: rec.username || null,
+      checkedAt: rec.checkedAt,
+      validUntil: rec.validUntil || null,
+    };
+  }
+  return 'window.__spicekitMember = ' + JSON.stringify(member, null, 2) + ';\n';
+}
+
+/**
+ * Copy the runtime, the chosen theme and every extension into `outDir`, which
+ * must be named `spicekit` inside the UI root so the injected tags resolve.
+ */
+function stageInto(outDir, activeTheme, themeFile, extensions) {
+  fs.rmSync(outDir, { recursive: true, force: true });
+  fs.mkdirSync(path.join(outDir, 'extensions'), { recursive: true });
+  fs.mkdirSync(path.join(outDir, 'themes'), { recursive: true });
+
+  fs.copyFileSync(path.join(RUNTIME, 'inject.js'), path.join(outDir, 'inject.js'));
+  fs.copyFileSync(themeFile, path.join(outDir, 'theme.css')); // active by default
+
+  // Stage every theme so the Shop can switch them live.
+  for (const name of listThemes()) {
+    fs.copyFileSync(path.join(THEMES, `${name}.css`), path.join(outDir, 'themes', `${name}.css`));
+  }
+  for (const ext of extensions) {
+    fs.copyFileSync(path.join(EXTENSIONS, ext), path.join(outDir, 'extensions', ext));
+  }
+
+  const catalog = {
+    version: '0.23.0',
+    repo: updateRepo(),
+    activeTheme,
+    themes: listThemes().map((name) => ({
+      id: name,
+      name: titleCase(name),
+      file: `${name}.css`,
+      ...readThemeMeta(name),
+    })),
+    extensions: extensions.map((file) => ({
+      id: file.replace(/\.js$/, ''),
+      file,
+      name: extLabel(file),
+      core: file === 'shop.js',
+    })),
+  };
+
+  // A plain script (not JSON) so it loads under file:// with no fetch/CORS.
+  fs.writeFileSync(
+    path.join(outDir, 'catalog.js'),
+    'window.__spicekitCatalog = ' + JSON.stringify(catalog, null, 2) + ';\n'
+  );
+  fs.writeFileSync(path.join(outDir, 'membership.js'), membershipScript());
+}
+
+/* ------------------------------------------------------------------ */
+/* status                                                             */
+/* ------------------------------------------------------------------ */
+
+function status() {
+  const loc = locate();
+  const state = readState();
+  if (!loc) {
+    return { installed: false, patched: false, state };
+  }
+  const liveFile = loc.mode === 'spa' ? loc.spaPath : loc.indexHtml;
+  const currentHash = hashFile(liveFile);
+  const patched = Boolean(state.appliedHash) && currentHash === state.appliedHash;
+  return {
+    installed: true,
+    mode: loc.mode,
+    appsDir: loc.appsDir,
+    spaPath: loc.spaPath || null,
+    xpuiDir: loc.xpuiDir || null,
+    currentHash,
+    patched,
+    backupExists: fs.existsSync(BACKUP_SPA),
+    state,
+    member: discord.status(),
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* apply                                                              */
+/* ------------------------------------------------------------------ */
+
+function apply(options = {}) {
+  const loc = locate();
+  if (!loc) throw new Error('Spotify install not found (no xpui.spa or xpui/index.html).');
+
+  if (!options.force && isSpotifyRunning()) {
+    throw new Error('Spotify is running. Fully quit it (tray -> Quit), then re-run. Use --force to bypass.');
+  }
+
+  const theme = options.theme || 'default';
+  const themeFile = path.join(THEMES, `${theme}.css`);
+  if (!fs.existsSync(themeFile)) {
+    throw new Error(`Theme not found: ${theme} (looked in ${THEMES})`);
+  }
+  const extensions = listExtensions();
+  ensureDataDir();
+
+  return loc.mode === 'spa'
+    ? applySpa(loc, { theme, themeFile, extensions, readonly: Boolean(options.readonly) })
+    : applyFolder(loc, { theme, themeFile, extensions });
+}
+
+function applySpa(loc, { theme, themeFile, extensions, readonly }) {
+  const state = readState();
+  const currentHash = hashFile(loc.spaPath);
+
+  // Keep a pristine backup of the *unpatched* bundle.
+  if (!fs.existsSync(BACKUP_SPA)) {
+    fs.copyFileSync(loc.spaPath, BACKUP_SPA);
+    state.originalHash = currentHash;
+  } else if (currentHash !== state.originalHash && currentHash !== state.appliedHash) {
+    // The live bundle changed and it isn't our patched output: Spotify updated,
+    // so this is the new pristine bundle. Refresh the backup from it.
+    fs.copyFileSync(loc.spaPath, BACKUP_SPA);
+    state.originalHash = currentHash;
+    delete state.appliedHash;
+  }
+
+  const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'spicekit-'));
+  try {
+    const pristine = new AdmZip(BACKUP_SPA);
+    pristine.extractAllTo(workDir, true);
+
+    stageInto(path.join(workDir, 'spicekit'), theme, themeFile, extensions);
+
+    const htmlFiles = findHtmlFiles(workDir);
+    if (htmlFiles.length === 0) {
+      throw new Error(
+        'No .html entry point found inside xpui.spa; this build may use a different layout. ' +
+          'Run `spicekit status` and inspect the bundle.'
+      );
+    }
+    const entry = htmlFiles[0];
+    fs.writeFileSync(entry, injectHtml(fs.readFileSync(entry, 'utf8'), extensions));
+
+    const outZip = new AdmZip();
+    outZip.addLocalFolder(workDir, '');
+    fs.writeFileSync(loc.spaPath, outZip.toBuffer());
+
+    if (readonly) {
+      try {
+        fs.chmodSync(loc.spaPath, 0o444);
+      } catch {
+        /* non-fatal */
+      }
+    }
+
+    state.appliedHash = hashFile(loc.spaPath);
+    state.mode = 'spa';
+    state.theme = theme;
+    state.extensions = extensions;
+    state.appliedAt = new Date().toISOString();
+    writeState(state);
+
+    return {
+      mode: 'spa',
+      appsDir: loc.appsDir,
+      spaPath: loc.spaPath,
+      theme,
+      extensions,
+      entry: path.relative(workDir, entry).split(path.sep).join('/'),
+      readonly,
+    };
+  } finally {
+    fs.rmSync(workDir, { recursive: true, force: true });
+  }
+}
+
+function applyFolder(loc, { theme, themeFile, extensions }) {
+  const state = readState();
+
+  stageInto(path.join(loc.xpuiDir, 'spicekit'), theme, themeFile, extensions);
+  fs.writeFileSync(loc.indexHtml, injectHtml(fs.readFileSync(loc.indexHtml, 'utf8'), extensions));
+
+  state.appliedHash = hashFile(loc.indexHtml);
+  state.mode = 'folder';
+  state.theme = theme;
+  state.extensions = extensions;
+  state.appliedAt = new Date().toISOString();
+  writeState(state);
+
+  return {
+    mode: 'folder',
+    appsDir: loc.appsDir,
+    xpuiDir: loc.xpuiDir,
+    theme,
+    extensions,
+    entry: 'index.html',
+    readonly: false,
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* membership                                                         */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Refresh the staged membership.js after a login/logout without re-patching
+ * everything. Spotify must be closed while this writes the bundle.
+ */
+function syncMembership() {
+  const loc = locate();
+  if (!loc) return { updated: false, reason: 'Spotify install not found.' };
+
+  const state = readState();
+  if (!state.appliedHash) {
+    return { updated: false, reason: 'spicekit is not applied yet. Run `spicekit apply` first.' };
+  }
+
+  const body = membershipScript();
+
+  if (loc.mode === 'folder') {
+    const dir = path.join(loc.xpuiDir, 'spicekit');
+    if (!fs.existsSync(dir)) {
+      return { updated: false, reason: 'staged files are missing. Run `spicekit apply`.' };
+    }
+    fs.writeFileSync(path.join(dir, 'membership.js'), body);
+    return { updated: true, mode: 'folder', member: discord.status() };
+  }
+
+  if (!fs.existsSync(loc.spaPath)) {
+    return { updated: false, reason: 'the Spotify bundle is missing. Run `spicekit apply`.' };
+  }
+  const zip = new AdmZip(loc.spaPath);
+  zip.updateFile('spicekit/membership.js', Buffer.from(body, 'utf8'));
+  try {
+    fs.chmodSync(loc.spaPath, 0o666);
+  } catch {
+    /* non-fatal */
+  }
+  fs.writeFileSync(loc.spaPath, zip.toBuffer());
+  state.appliedHash = hashFile(loc.spaPath);
+  writeState(state);
+  return { updated: true, mode: 'spa', member: discord.status() };
+}
+
+/* ------------------------------------------------------------------ */
+/* restore                                                            */
+/* ------------------------------------------------------------------ */
+
+function restore() {
+  const loc = locate();
+  if (!loc) throw new Error('Spotify install not found.');
+
+  const state = readState();
+
+  if (loc.mode === 'folder') {
+    if (fs.existsSync(loc.indexHtml)) {
+      fs.writeFileSync(loc.indexHtml, stripOldInjection(fs.readFileSync(loc.indexHtml, 'utf8')));
+    }
+    fs.rmSync(path.join(loc.xpuiDir, 'spicekit'), { recursive: true, force: true });
+    delete state.appliedHash;
+    delete state.mode;
+    delete state.theme;
+    delete state.extensions;
+    writeState(state);
+    return { mode: 'folder', xpuiDir: loc.xpuiDir, restored: true };
+  }
+
+  if (!fs.existsSync(BACKUP_SPA)) throw new Error('No backup found - nothing to restore.');
+  try {
+    fs.chmodSync(loc.spaPath, 0o666);
+  } catch {
+    /* non-fatal */
+  }
+  fs.copyFileSync(BACKUP_SPA, loc.spaPath);
+
+  delete state.appliedHash;
+  delete state.mode;
+  delete state.theme;
+  delete state.extensions;
+  writeState(state);
+
+  return { mode: 'spa', spaPath: loc.spaPath, restored: true };
+}
+
+module.exports = {
+  status,
+  apply,
+  restore,
+  syncMembership,
+  listThemes,
+  listExtensions,
+  paths: { DATA_DIR, BACKUP_SPA, THEMES, EXTENSIONS, RUNTIME },
+};

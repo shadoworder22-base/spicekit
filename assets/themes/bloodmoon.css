@@ -1,0 +1,154 @@
+/*
+ * bloodmoon - Crimson moon haze
+ * A red moon glows through ash behind a quiet glowing record.
+ */
+
+:root,
+html.spicekit-on {
+  --spicekit-accent: #ff3b3b;
+  --spicekit-accent-2: #7f1d1d;
+  --spicekit-accent-soft: rgba(255, 59, 59, 0.16);
+  --spicekit-motion: 1;
+  --spicekit-deck: 1;
+  --spicekit-snow: 0;
+  --spicekit-stars: 0;
+  --spicekit-leaves: 0;
+  --spicekit-leaf: #a7f3d0;
+  --spicekit-leaf-2: #4ade80;
+
+  --background-base: #0b0303 !important;
+  --background-elevated-base: #1a1212 !important;
+  --background-elevated-highlight: #231c1c !important;
+  --background-highlight: #1f1717 !important;
+  --background-tinted-base: rgba(255, 59, 59, 0.08) !important;
+  --background-tinted-highlight: rgba(255, 59, 59, 0.16) !important;
+  --background-press: #320c0c !important;
+  --background-elevated-press: #410f0f !important;
+  --background-tinted-press: rgba(127, 29, 29, 0.18) !important;
+
+  --text-base: #ffebeb !important;
+  --text-subdued: #797474 !important;
+  --text-bright-accent: var(--spicekit-accent) !important;
+
+  --essential-bright-accent: var(--spicekit-accent) !important;
+  --essential-subdued: #3c0e0e !important;
+  --decorative-subdued: #171010 !important;
+}
+
+/* crimson moon haze */
+html.spicekit-on body {
+  background:
+    radial-gradient(circle at 72% 16%, rgba(255, 59, 59, 0.5) 0 34px, rgba(255, 59, 59, 0.16) 70px, transparent 150px) 0 0 / 100% 100%,
+    radial-gradient(circle, rgba(127, 29, 29, 0.5) 0 1.2px, transparent 2px) 0 0 / 260px 260px,
+    radial-gradient(75% 60% at 30% 110%, rgba(255, 59, 59, 0.14), transparent 66%) 0% 100% / 160% 160%,
+    var(--background-base) !important;
+  animation: sk-bloodmoon-bg 34s ease-in-out infinite alternate;
+}
+
+@keyframes sk-bloodmoon-bg {
+  from { background-position: 0 0%, 0 0, 0% 100%; }
+  to { background-position: 6% 4%, 30px 260px, 50% 80%; }
+}
+
+/* ---- page surfaces ---- */
+html.spicekit-on #main,
+html.spicekit-on #main > div,
+html.spicekit-on [data-testid="root"] > div,
+html.spicekit-on div:has(> .main-view-container),
+html.spicekit-on .main-view-container,
+html.spicekit-on .main-view-container > div {
+  background-color: transparent !important;
+  background-image: none !important;
+}
+
+html.spicekit-on aside[data-testid="now-playing-bar"] {
+  border-radius: 0 !important;
+  background: #090202 !important;
+  border-top: 2px solid rgba(255, 59, 59, 0.45) !important;
+  box-shadow: inset 0 14px 30px rgba(0, 0, 0, 0.45) !important;
+}
+html.spicekit-on .main-view-container, nav:has([data-testid="left-sidebar-footer"]), aside:not([data-testid="now-playing-bar"]) {
+  border-radius: 12px !important;
+  overflow: hidden !important;
+  border: 1px solid rgba(11, 3, 3, 0.9) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), inset 0 0 70px rgba(0, 0, 0, 0.4) !important;
+}
+
+/* small centered record with a narrow control column */
+html.spicekit-deck-on [data-npv-root="true"] div:has(> #spicekit-deck) { align-items: center !important; }
+html.spicekit-deck-on [data-npv-root="true"] div:has(> #spicekit-deck) > div:has([data-testid="cover-art-slot"]) {
+  width: 74% !important;
+  align-self: center !important;
+}
+html.spicekit-deck-on [data-npv-root="true"] #spicekit-player { width: 100% !important; }
+
+/* quiet controls: no discs, just light */
+html.spicekit-deck-on #spicekit-deck { gap: 18px !important; }
+html.spicekit-deck-on #spicekit-deck .sk-deck-btn {
+  width: 34px !important;
+  height: 34px !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: rgba(255, 255, 255, 0.55) !important;
+}
+html.spicekit-deck-on #spicekit-deck .sk-deck-main {
+  width: 48px !important;
+  height: 48px !important;
+  background: transparent !important;
+  color: #ff3b3b !important;
+  border: 1px solid rgba(255, 59, 59, 0.55) !important;
+}
+html.spicekit-deck-on #spicekit-deck .sk-deck-btn:hover { color: #fff !important; background: transparent !important; }
+
+/* ---- the big cover ---- */
+html.spicekit-on aside[data-testid="now-playing-bar"] [data-testid="cover-art-image"] {
+  border-radius: 8px !important;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08) !important;
+}
+html.spicekit-on [data-npv-root="true"] [data-testid="cover-art-slot"] { padding: 0 !important; position: relative !important; }
+
+html.spicekit-on [data-npv-root="true"] [data-testid="cover-art-image"] {
+  border-radius: 50% !important;
+  animation: sk-bloodmoon-spin-glow 5s ease-in-out infinite !important;
+  will-change: filter;
+}
+@keyframes sk-bloodmoon-spin-glow {
+  0%, 100% { box-shadow: 0 0 0 2px rgba(255, 59, 59, 0.35), 0 0 26px rgba(255, 59, 59, 0.28), 0 18px 40px rgba(0, 0, 0, 0.5); }
+  50% { box-shadow: 0 0 0 3px rgba(127, 29, 29, 0.55), 0 0 60px rgba(255, 59, 59, 0.55), 0 18px 40px rgba(0, 0, 0, 0.5); }
+}
+
+html.spicekit-on [data-testid="control-button-playpause"] {
+  background: linear-gradient(135deg, #ff3b3b, #7f1d1d) !important;
+  color: #090303 !important;
+  border-radius: 999px !important;
+  box-shadow: 0 0 0 1px rgba(255, 59, 59, 0.55), 0 0 22px rgba(127, 29, 29, 0.4);
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+html.spicekit-on [data-testid="control-button-playpause"]:hover {
+  transform: scale(1.07);
+  box-shadow: 0 0 0 1px rgba(127, 29, 29, 0.8), 0 0 32px rgba(255, 59, 59, 0.55);
+}
+
+html.spicekit-on [data-testid="card-click-handler"] {
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+html.spicekit-on [data-testid="card-click-handler"]:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 14px 32px rgba(127, 29, 29, 0.16);
+}
+
+html.spicekit-on ::-webkit-scrollbar { width: 10px; height: 10px; }
+html.spicekit-on ::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #ff3b3b, #7f1d1d);
+  border-radius: 8px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+/* Motion runs by default; the Shop switch can turn it off. */
+html.spicekit-on:not(.spicekit-motion) body,
+html.spicekit-on:not(.spicekit-motion) [data-testid="control-button-playpause"],
+html.spicekit-on:not(.spicekit-motion) [data-npv-root="true"] [data-testid="cover-art-image"] {
+  animation: none !important;
+}

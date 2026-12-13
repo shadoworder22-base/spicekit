@@ -1,0 +1,11 @@
+/*
+ * default - Spotify's original look, nothing overridden.
+ * Fresh installs start here, with every plugin off. Pick a look and switch
+ * plugins on in the Shop.
+ */
+
+:root {
+  /* Only the Shop preview and spicekit's own controls read these. */
+  --spicekit-accent: #1db954;
+  --spicekit-accent-2: #1ed760;
+}

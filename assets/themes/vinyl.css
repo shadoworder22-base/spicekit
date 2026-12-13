@@ -1,0 +1,155 @@
+/*
+ * vinyl - Warm record player
+ * A spinning record, warm wood and dust motes in the lamplight.
+ */
+
+:root,
+html.spicekit-on {
+  --spicekit-accent: #f0b27a;
+  --spicekit-accent-2: #ffd9a0;
+  --spicekit-accent-soft: rgba(240, 178, 122, 0.16);
+  --spicekit-motion: 1;
+  --spicekit-deck: 1;
+  --spicekit-snow: 0;
+  --spicekit-stars: 0;
+  --spicekit-leaves: 0;
+  --spicekit-leaf: #a7f3d0;
+  --spicekit-leaf-2: #4ade80;
+
+  --background-base: #140d08 !important;
+  --background-elevated-base: #221c17 !important;
+  --background-elevated-highlight: #2c2521 !important;
+  --background-highlight: #27201c !important;
+  --background-tinted-base: rgba(240, 178, 122, 0.08) !important;
+  --background-tinted-highlight: rgba(240, 178, 122, 0.16) !important;
+  --background-press: #37271a !important;
+  --background-elevated-press: #443121 !important;
+  --background-tinted-press: rgba(255, 217, 160, 0.18) !important;
+
+  --text-base: #fef7f2 !important;
+  --text-subdued: #7e7a77 !important;
+  --text-bright-accent: var(--spicekit-accent) !important;
+
+  --essential-bright-accent: var(--spicekit-accent) !important;
+  --essential-subdued: #402e1f !important;
+  --decorative-subdued: #201914 !important;
+}
+
+/* warm record player */
+html.spicekit-on body {
+  background:
+    radial-gradient(circle, rgba(255, 217, 160, 0.7) 0 1.1px, transparent 1.8px) 0 0 / 220px 220px,
+    radial-gradient(circle, rgba(240, 178, 122, 0.5) 0 1.6px, transparent 2.4px) 40px 70px / 360px 360px,
+    radial-gradient(60% 55% at 72% 8%, rgba(240, 178, 122, 0.2), transparent 62%) 100% 0% / 170% 170%,
+    radial-gradient(70% 60% at 20% 105%, rgba(255, 217, 160, 0.14), transparent 65%) 0% 100% / 175% 175%,
+    var(--background-base) !important;
+  animation: sk-vinyl-bg 26s linear infinite;
+}
+
+@keyframes sk-vinyl-bg {
+  from { background-position: 0 0, 40px 70px, 100% 0%, 0% 100%; }
+  to { background-position: 36px 220px, 100px 430px, 70% 20%, 30% 70%; }
+}
+
+/* ---- page surfaces ---- */
+html.spicekit-on #main,
+html.spicekit-on #main > div,
+html.spicekit-on [data-testid="root"] > div,
+html.spicekit-on div:has(> .main-view-container),
+html.spicekit-on .main-view-container,
+html.spicekit-on .main-view-container > div {
+  background-color: transparent !important;
+  background-image: none !important;
+}
+
+html.spicekit-on aside[data-testid="now-playing-bar"] {
+  margin: 0 12px 12px !important;
+  border-radius: 20px !important;
+  overflow: hidden !important;
+  border: 1px solid rgba(240, 178, 122, 0.26) !important;
+  background: linear-gradient(180deg, rgba(20, 13, 8, 0.78), rgba(20, 13, 8, 0.96)) !important;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55), 0 0 26px rgba(255, 217, 160, 0.12) !important;
+}
+html.spicekit-on .main-view-container, nav:has([data-testid="left-sidebar-footer"]), aside:not([data-testid="now-playing-bar"]) {
+  border-radius: 20px !important;
+  overflow: hidden !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+html.spicekit-on aside:not([data-testid="now-playing-bar"]) {
+  background-color: rgba(20, 13, 8, 0.62) !important;
+}
+
+
+/* edge-to-edge icon row, no circles */
+html.spicekit-deck-on #spicekit-deck { justify-content: space-between !important; gap: 0 !important; }
+html.spicekit-deck-on #spicekit-deck .sk-deck-btn {
+  width: 44px !important;
+  height: 44px !important;
+  border: 0 !important;
+  border-radius: 10px !important;
+  background: transparent !important;
+}
+html.spicekit-deck-on #spicekit-deck .sk-deck-btn:hover { background: rgba(240, 178, 122, 0.12) !important; }
+html.spicekit-deck-on #spicekit-deck .sk-deck-main {
+  width: 46px !important;
+  height: 46px !important;
+  border-radius: 50% !important;
+  background: linear-gradient(135deg, #f0b27a, #ffd9a0) !important;
+  color: #110b07 !important;
+  box-shadow: 0 8px 22px rgba(240, 178, 122, 0.35) !important;
+}
+
+/* ---- the big cover ---- */
+html.spicekit-on aside[data-testid="now-playing-bar"] [data-testid="cover-art-image"] {
+  border-radius: 8px !important;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08) !important;
+}
+html.spicekit-on [data-npv-root="true"] [data-testid="cover-art-slot"] { padding: 0 !important; position: relative !important; }
+
+html.spicekit-on [data-npv-root="true"] [data-testid="cover-art-image"] {
+  border-radius: 50% !important;
+  animation: sk-vinyl-spin 11s linear infinite !important;
+  box-shadow: 0 0 0 3px rgba(240, 178, 122, 0.5), 0 0 0 9px #100a06, 0 0 0 12px rgba(255, 217, 160, 0.26), 0 26px 50px rgba(0, 0, 0, 0.55) !important;
+  will-change: transform;
+}
+html.spicekit-on [data-npv-root="true"] [data-testid="cover-art-image"]:hover { animation-play-state: paused; }
+@keyframes sk-vinyl-spin { to { transform: rotate(360deg); } }
+
+html.spicekit-on [data-testid="control-button-playpause"] {
+  background: linear-gradient(135deg, #f0b27a, #ffd9a0) !important;
+  color: #110b07 !important;
+  border-radius: 999px !important;
+  box-shadow: 0 0 0 1px rgba(240, 178, 122, 0.55), 0 0 22px rgba(255, 217, 160, 0.4);
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+html.spicekit-on [data-testid="control-button-playpause"]:hover {
+  transform: scale(1.07);
+  box-shadow: 0 0 0 1px rgba(255, 217, 160, 0.8), 0 0 32px rgba(240, 178, 122, 0.55);
+}
+
+html.spicekit-on [data-testid="card-click-handler"] {
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+html.spicekit-on [data-testid="card-click-handler"]:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 14px 32px rgba(255, 217, 160, 0.16);
+}
+
+html.spicekit-on ::-webkit-scrollbar { width: 10px; height: 10px; }
+html.spicekit-on ::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #f0b27a, #ffd9a0);
+  border-radius: 8px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+html.spicekit-on aside[data-testid="now-playing-bar"] {
+  background: linear-gradient(90deg, #1b1109, #2a1a10 48%, #160d07) !important;
+}
+/* Motion runs by default; the Shop switch can turn it off. */
+html.spicekit-on:not(.spicekit-motion) body,
+html.spicekit-on:not(.spicekit-motion) [data-testid="control-button-playpause"],
+html.spicekit-on:not(.spicekit-motion) [data-npv-root="true"] [data-testid="cover-art-image"] {
+  animation: none !important;
+}

@@ -1,0 +1,196 @@
+/*
+ * aurora - animated polar sky
+ * Teal and violet ribbons drift while the cover breathes beside a pill of controls.
+ */
+
+:root,
+html.spicekit-on {
+  --spicekit-accent: #5eead4;
+  --spicekit-accent-2: #a78bfa;
+  --spicekit-accent-soft: rgba(94, 234, 212, 0.16);
+  --spicekit-motion: 1;
+  --spicekit-deck: 1;
+  --spicekit-snow: 0;
+  --spicekit-stars: 0;
+  --spicekit-leaves: 0;
+  --spicekit-leaf: #a7f3d0;
+  --spicekit-leaf-2: #4ade80;
+
+  --background-base: #050b12 !important;
+  --background-elevated-base: #141a20 !important;
+  --background-elevated-highlight: #1e232a !important;
+  --background-highlight: #191f25 !important;
+  --background-tinted-base: rgba(94, 234, 212, 0.08) !important;
+  --background-tinted-highlight: rgba(94, 234, 212, 0.16) !important;
+  --background-press: #132f31 !important;
+  --background-elevated-press: #193c3d !important;
+  --background-tinted-press: rgba(167, 139, 250, 0.18) !important;
+
+  --text-base: #effdfb !important;
+  --text-subdued: #76797d !important;
+  --text-bright-accent: var(--spicekit-accent) !important;
+
+  --essential-bright-accent: var(--spicekit-accent) !important;
+  --essential-subdued: #173839 !important;
+  --decorative-subdued: #12171e !important;
+}
+
+/* animated polar sky */
+html.spicekit-on body {
+  background:
+    radial-gradient(70% 42% at 18% 6%, rgba(94, 234, 212, 0.3), transparent 62%) 0% 0% / 170% 170%,
+    radial-gradient(62% 44% at 82% 18%, rgba(167, 139, 250, 0.26), transparent 64%) 100% 0% / 165% 165%,
+    linear-gradient(112deg, transparent 18%, rgba(94, 234, 212, 0.14) 36%, transparent 52%, rgba(167, 139, 250, 0.12) 70%, transparent 86%) 0% 0% / 200% 200%,
+    radial-gradient(80% 60% at 50% 115%, rgba(94, 234, 212, 0.12), transparent 70%) 50% 100% / 160% 160%,
+    var(--background-base) !important;
+  animation: sk-aurora-bg 32s ease-in-out infinite alternate;
+}
+
+@keyframes sk-aurora-bg {
+  from { background-position: 0% 0%, 100% 0%, 0% 0%, 50% 100%; }
+  to { background-position: 70% 24%, 30% 38%, 100% 60%, 46% 80%; }
+}
+
+/* ---- page surfaces ---- */
+html.spicekit-on #main,
+html.spicekit-on #main > div,
+html.spicekit-on [data-testid="root"] > div,
+html.spicekit-on div:has(> .main-view-container),
+html.spicekit-on .main-view-container,
+html.spicekit-on .main-view-container > div {
+  background-color: transparent !important;
+  background-image: none !important;
+}
+
+html.spicekit-on aside[data-testid="now-playing-bar"] {
+  margin: 0 12px 12px !important;
+  border-radius: 18px !important;
+  overflow: hidden !important;
+  border: 1px solid rgba(94, 234, 212, 0.26) !important;
+  background: linear-gradient(180deg, rgba(5, 11, 18, 0.78), rgba(5, 11, 18, 0.96)) !important;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55), 0 0 26px rgba(167, 139, 250, 0.12) !important;
+}
+html.spicekit-on .main-view-container, nav:has([data-testid="left-sidebar-footer"]), aside:not([data-testid="now-playing-bar"]) {
+  border-radius: 18px !important;
+  overflow: hidden !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+html.spicekit-on aside:not([data-testid="now-playing-bar"]) {
+  background-color: rgba(5, 11, 18, 0.62) !important;
+}
+
+/* artwork on the left, controls stacked on the right */
+html.spicekit-deck-on [data-npv-root="true"] div:has(> #spicekit-deck) {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) 64px;
+  grid-template-areas: "cover deck" "strip strip" "meta meta";
+  column-gap: 12px;
+  row-gap: 12px;
+  align-items: start;
+}
+html.spicekit-deck-on [data-npv-root="true"] div:has(> #spicekit-deck) > div:has([data-testid="cover-art-slot"]) {
+  grid-area: cover;
+}
+html.spicekit-deck-on [data-npv-root="true"] div:has(> #spicekit-deck) > div:not(#spicekit-deck):not(#spicekit-player):not(:has([data-testid="cover-art-slot"])) {
+  grid-area: meta;
+}
+html.spicekit-deck-on [data-npv-root="true"] #spicekit-deck {
+  grid-area: deck;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: center !important;
+  width: 60px !important;
+  gap: 3px !important;
+  padding: 6px 0 !important;
+  margin-top: 48px !important;
+  align-self: start !important;
+}
+html.spicekit-deck-on [data-npv-root="true"] #spicekit-deck .sk-deck-btn {
+  width: 26px !important;
+  height: 26px !important;
+}
+html.spicekit-deck-on [data-npv-root="true"] #spicekit-deck .sk-deck-main {
+  width: 34px !important;
+  height: 34px !important;
+}
+html.spicekit-deck-on [data-npv-root="true"] #spicekit-player {
+  grid-area: strip;
+  width: 100% !important;
+}
+
+/* one glass pill instead of loose circles */
+html.spicekit-deck-on #spicekit-deck {
+  gap: 2px !important;
+  background: rgba(5, 11, 18, 0.62) !important;
+  border: 1px solid rgba(94, 234, 212, 0.26);
+  border-radius: 999px;
+  padding: 5px 9px !important;
+  width: auto !important;
+  backdrop-filter: blur(14px);
+}
+html.spicekit-deck-on #spicekit-deck .sk-deck-btn {
+  width: 34px !important;
+  height: 34px !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+html.spicekit-deck-on #spicekit-deck .sk-deck-main {
+  width: 44px !important;
+  height: 44px !important;
+  color: #04090f !important;
+}
+
+/* ---- the big cover ---- */
+html.spicekit-on aside[data-testid="now-playing-bar"] [data-testid="cover-art-image"] {
+  border-radius: 8px !important;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08) !important;
+}
+html.spicekit-on [data-npv-root="true"] [data-testid="cover-art-slot"] { padding: 0 !important; position: relative !important; }
+
+html.spicekit-on [data-npv-root="true"] [data-testid="cover-art-image"] {
+  border-radius: 12px !important;
+  animation: sk-aurora-spin-breathe 9s ease-in-out infinite alternate !important;
+  box-shadow: 0 0 0 1px rgba(94, 234, 212, 0.3), 0 18px 40px rgba(0, 0, 0, 0.5) !important;
+  will-change: transform;
+}
+@keyframes sk-aurora-spin-breathe {
+  from { transform: scale(1); }
+  to { transform: scale(1.035); }
+}
+
+html.spicekit-on [data-testid="control-button-playpause"] {
+  background: linear-gradient(135deg, #5eead4, #a78bfa) !important;
+  color: #04090f !important;
+  border-radius: 999px !important;
+  box-shadow: 0 0 0 1px rgba(94, 234, 212, 0.55), 0 0 22px rgba(167, 139, 250, 0.4);
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+html.spicekit-on [data-testid="control-button-playpause"]:hover {
+  transform: scale(1.07);
+  box-shadow: 0 0 0 1px rgba(167, 139, 250, 0.8), 0 0 32px rgba(94, 234, 212, 0.55);
+}
+
+html.spicekit-on [data-testid="card-click-handler"] {
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+html.spicekit-on [data-testid="card-click-handler"]:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 14px 32px rgba(167, 139, 250, 0.16);
+}
+
+html.spicekit-on ::-webkit-scrollbar { width: 10px; height: 10px; }
+html.spicekit-on ::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #5eead4, #a78bfa);
+  border-radius: 8px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+/* Motion runs by default; the Shop switch can turn it off. */
+html.spicekit-on:not(.spicekit-motion) body,
+html.spicekit-on:not(.spicekit-motion) [data-testid="control-button-playpause"],
+html.spicekit-on:not(.spicekit-motion) [data-npv-root="true"] [data-testid="cover-art-image"] {
+  animation: none !important;
+}

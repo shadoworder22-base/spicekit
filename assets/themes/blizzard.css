@@ -1,0 +1,145 @@
+/*
+ * blizzard - Blizzard whiteout
+ * Fast snow, icy wind and a square cover breathing through the storm.
+ */
+
+:root,
+html.spicekit-on {
+  --spicekit-accent: #e8f7ff;
+  --spicekit-accent-2: #9ad8ff;
+  --spicekit-accent-soft: rgba(232, 247, 255, 0.16);
+  --spicekit-motion: 1;
+  --spicekit-deck: 1;
+  --spicekit-snow: 2;
+  --spicekit-stars: 0;
+  --spicekit-leaves: 0;
+  --spicekit-leaf: #a7f3d0;
+  --spicekit-leaf-2: #4ade80;
+
+  --background-base: #0a141c !important;
+  --background-elevated-base: #19222a !important;
+  --background-elevated-highlight: #232c33 !important;
+  --background-highlight: #1e272e !important;
+  --background-tinted-base: rgba(232, 247, 255, 0.08) !important;
+  --background-tinted-highlight: rgba(232, 247, 255, 0.16) !important;
+  --background-press: #2e3840 !important;
+  --background-elevated-press: #3b464e !important;
+  --background-tinted-press: rgba(154, 216, 255, 0.18) !important;
+
+  --text-base: #fdfeff !important;
+  --text-subdued: #787e82 !important;
+  --text-bright-accent: var(--spicekit-accent) !important;
+
+  --essential-bright-accent: var(--spicekit-accent) !important;
+  --essential-subdued: #364149 !important;
+  --decorative-subdued: #162027 !important;
+}
+
+/* blizzard whiteout */
+html.spicekit-on body {
+  background:
+    radial-gradient(circle, rgba(255, 255, 255, 0.9) 0 1.5px, transparent 2.2px) 0 0 / 190px 190px,
+    radial-gradient(circle, rgba(255, 255, 255, 0.62) 0 2.1px, transparent 3px) 30px 50px / 300px 300px,
+    radial-gradient(circle, rgba(255, 255, 255, 0.4) 0 3px, transparent 4.2px) 80px 20px / 450px 450px,
+    repeating-linear-gradient(102deg, rgba(255, 255, 255, 0.05) 0 1px, transparent 1px 16px) 0 0 / 180% 180%,
+    radial-gradient(60% 55% at 50% -10%, rgba(232, 247, 255, 0.2), transparent 62%) 50% 0% / 170% 170%,
+    var(--background-base) !important;
+  animation: sk-blizzard-bg 10s linear infinite;
+}
+
+@keyframes sk-blizzard-bg {
+  from { background-position: 0 0, 30px 50px, 80px 20px, 0 0, 50% 0%; }
+  to { background-position: 60px 190px, 10px 350px, 120px 470px, 90px 360px, 50% 0%; }
+}
+
+/* ---- page surfaces ---- */
+html.spicekit-on #main,
+html.spicekit-on #main > div,
+html.spicekit-on [data-testid="root"] > div,
+html.spicekit-on div:has(> .main-view-container),
+html.spicekit-on .main-view-container,
+html.spicekit-on .main-view-container > div {
+  background-color: transparent !important;
+  background-image: none !important;
+}
+
+html.spicekit-on aside[data-testid="now-playing-bar"] {
+  border-radius: 0 !important;
+  border-top: 1px solid rgba(232, 247, 255, 0.28) !important;
+  background: rgba(10, 20, 28, 0.96) !important;
+}
+html.spicekit-on .main-view-container, nav:has([data-testid="left-sidebar-footer"]), aside:not([data-testid="now-playing-bar"]) {
+  border-radius: 0 !important;
+  border: 0 !important;
+}
+html.spicekit-on aside:not([data-testid="now-playing-bar"]) {
+  background-color: rgba(10, 20, 28, 0.5) !important;
+}
+
+/* a control bar pinned above the artwork */
+html.spicekit-deck-on [data-npv-root="true"] #spicekit-deck {
+  order: -1 !important;
+  margin-top: 48px !important;
+  width: auto !important;
+  align-self: center !important;
+  padding: 6px 14px !important;
+  border-radius: 999px;
+  background: rgba(10, 20, 28, 0.72);
+  border: 1px solid rgba(232, 247, 255, 0.3);
+  backdrop-filter: blur(16px);
+}
+
+
+/* ---- the big cover ---- */
+html.spicekit-on aside[data-testid="now-playing-bar"] [data-testid="cover-art-image"] {
+  border-radius: 8px !important;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08) !important;
+}
+html.spicekit-on [data-npv-root="true"] [data-testid="cover-art-slot"] { padding: 0 !important; position: relative !important; }
+
+html.spicekit-on [data-npv-root="true"] [data-testid="cover-art-image"] {
+  border-radius: 16px !important;
+  animation: sk-blizzard-spin-breathe 9s ease-in-out infinite alternate !important;
+  box-shadow: 0 0 0 1px rgba(232, 247, 255, 0.3), 0 18px 40px rgba(0, 0, 0, 0.5) !important;
+  will-change: transform;
+}
+@keyframes sk-blizzard-spin-breathe {
+  from { transform: scale(1); }
+  to { transform: scale(1.035); }
+}
+
+html.spicekit-on [data-testid="control-button-playpause"] {
+  background: linear-gradient(135deg, #e8f7ff, #9ad8ff) !important;
+  color: #091118 !important;
+  border-radius: 999px !important;
+  box-shadow: 0 0 0 1px rgba(232, 247, 255, 0.55), 0 0 22px rgba(154, 216, 255, 0.4);
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+html.spicekit-on [data-testid="control-button-playpause"]:hover {
+  transform: scale(1.07);
+  box-shadow: 0 0 0 1px rgba(154, 216, 255, 0.8), 0 0 32px rgba(232, 247, 255, 0.55);
+}
+
+html.spicekit-on [data-testid="card-click-handler"] {
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+html.spicekit-on [data-testid="card-click-handler"]:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 14px 32px rgba(154, 216, 255, 0.16);
+}
+
+html.spicekit-on ::-webkit-scrollbar { width: 10px; height: 10px; }
+html.spicekit-on ::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #e8f7ff, #9ad8ff);
+  border-radius: 8px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+/* Motion runs by default; the Shop switch can turn it off. */
+html.spicekit-on:not(.spicekit-motion) body,
+html.spicekit-on:not(.spicekit-motion) [data-testid="control-button-playpause"],
+html.spicekit-on:not(.spicekit-motion) [data-npv-root="true"] [data-testid="cover-art-image"] {
+  animation: none !important;
+}

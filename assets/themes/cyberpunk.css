@@ -1,0 +1,154 @@
+/*
+ * cyberpunk - Neon city scanlines
+ * Caution yellow cuts through a hex cover, with controls floating over the art.
+ */
+
+:root,
+html.spicekit-on {
+  --spicekit-accent: #fcee0a;
+  --spicekit-accent-2: #00f0ff;
+  --spicekit-accent-soft: rgba(252, 238, 10, 0.16);
+  --spicekit-motion: 1;
+  --spicekit-deck: 1;
+  --spicekit-snow: 0;
+  --spicekit-stars: 0;
+  --spicekit-leaves: 0;
+  --spicekit-leaf: #a7f3d0;
+  --spicekit-leaf-2: #4ade80;
+
+  --background-base: #08080f !important;
+  --background-elevated-base: #17171d !important;
+  --background-elevated-highlight: #212127 !important;
+  --background-highlight: #1c1c22 !important;
+  --background-tinted-base: rgba(252, 238, 10, 0.08) !important;
+  --background-tinted-highlight: rgba(252, 238, 10, 0.16) !important;
+  --background-press: #2f2d0e !important;
+  --background-elevated-press: #3e3b0e !important;
+  --background-tinted-press: rgba(0, 240, 255, 0.18) !important;
+
+  --text-base: #fffde7 !important;
+  --text-subdued: #77777b !important;
+  --text-bright-accent: var(--spicekit-accent) !important;
+
+  --essential-bright-accent: var(--spicekit-accent) !important;
+  --essential-subdued: #39360e !important;
+  --decorative-subdued: #14141b !important;
+}
+
+/* neon city scanlines */
+html.spicekit-on body {
+  background:
+    repeating-linear-gradient(0deg, rgba(252, 238, 10, 0.14) 0 1px, transparent 1px 6px) 0 0 / 100% 6px,
+    linear-gradient(180deg, transparent, rgba(0, 240, 255, 0.1) 50%, transparent) 50% -40% / 100% 46%,
+    radial-gradient(80% 60% at 50% 0%, rgba(252, 238, 10, 0.16), transparent 65%) 50% 0% / 160% 160%,
+    var(--background-base) !important;
+  animation: sk-cyberpunk-bg 12s linear infinite;
+}
+
+@keyframes sk-cyberpunk-bg {
+  from { background-position: 0 0, 50% -40%, 50% 0%; }
+  to { background-position: 0 6px, 50% 140%, 50% 0%; }
+}
+
+/* ---- page surfaces ---- */
+html.spicekit-on #main,
+html.spicekit-on #main > div,
+html.spicekit-on [data-testid="root"] > div,
+html.spicekit-on div:has(> .main-view-container),
+html.spicekit-on .main-view-container,
+html.spicekit-on .main-view-container > div {
+  background-color: transparent !important;
+  background-image: none !important;
+}
+
+html.spicekit-on aside[data-testid="now-playing-bar"] {
+  border-radius: 0 !important;
+  border-left: 3px solid #fcee0a !important;
+  background: linear-gradient(90deg, rgba(252, 238, 10, 0.12), rgba(8, 8, 15, 0.96) 22%) !important;
+}
+html.spicekit-on .main-view-container, nav:has([data-testid="left-sidebar-footer"]), aside:not([data-testid="now-playing-bar"]) {
+  border-radius: 10px !important;
+  overflow: hidden !important;
+  border-left: 2px solid rgba(252, 238, 10, 0.6) !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.06) !important;
+  border-right: 1px solid rgba(255, 255, 255, 0.06) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
+}
+
+/* controls float over the bottom of the artwork */
+html.spicekit-deck-on [data-npv-root="true"] #spicekit-deck {
+  margin-top: -30px !important;
+  width: auto !important;
+  align-self: center !important;
+  padding: 6px 12px !important;
+  border-radius: 999px;
+  background: rgba(8, 8, 15, 0.74);
+  border: 1px solid rgba(252, 238, 10, 0.34);
+  backdrop-filter: blur(18px);
+  box-shadow: 0 14px 34px rgba(252, 238, 10, 0.18);
+  position: relative;
+  z-index: 3;
+}
+html.spicekit-deck-on [data-npv-root="true"] #spicekit-player { margin-top: -6px !important; }
+
+/* a gentle arc of buttons */
+html.spicekit-deck-on #spicekit-deck { align-items: flex-start !important; gap: 6px !important; }
+html.spicekit-deck-on #spicekit-deck [data-act="shuffle"] { transform: translateY(10px) !important; }
+html.spicekit-deck-on #spicekit-deck [data-act="prev"] { transform: translateY(3px) !important; }
+html.spicekit-deck-on #spicekit-deck [data-act="next"] { transform: translateY(3px) !important; }
+html.spicekit-deck-on #spicekit-deck [data-act="repeat"] { transform: translateY(10px) !important; }
+
+/* ---- the big cover ---- */
+html.spicekit-on aside[data-testid="now-playing-bar"] [data-testid="cover-art-image"] {
+  border-radius: 4px !important;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08) !important;
+}
+html.spicekit-on [data-npv-root="true"] [data-testid="cover-art-slot"] { padding: 0 !important; position: relative !important; }
+
+html.spicekit-on [data-npv-root="true"] [data-testid="cover-art-image"] {
+  border-radius: 0 !important;
+  clip-path: polygon(25% 4%, 75% 4%, 100% 50%, 75% 96%, 25% 96%, 0 50%);
+  filter: drop-shadow(0 18px 30px rgba(0, 0, 0, 0.55));
+  animation: sk-cyberpunk-spin-float 10s ease-in-out infinite alternate !important;
+  will-change: transform;
+}
+@keyframes sk-cyberpunk-spin-float {
+  from { transform: translateY(3px) scale(0.995); }
+  to { transform: translateY(-6px) scale(1.02); }
+}
+
+html.spicekit-on [data-testid="control-button-playpause"] {
+  background: linear-gradient(135deg, #fcee0a, #00f0ff) !important;
+  color: #07070d !important;
+  border-radius: 999px !important;
+  box-shadow: 0 0 0 1px rgba(252, 238, 10, 0.55), 0 0 22px rgba(0, 240, 255, 0.4);
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+html.spicekit-on [data-testid="control-button-playpause"]:hover {
+  transform: scale(1.07);
+  box-shadow: 0 0 0 1px rgba(0, 240, 255, 0.8), 0 0 32px rgba(252, 238, 10, 0.55);
+}
+
+html.spicekit-on [data-testid="card-click-handler"] {
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+html.spicekit-on [data-testid="card-click-handler"]:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 14px 32px rgba(0, 240, 255, 0.16);
+}
+
+html.spicekit-on ::-webkit-scrollbar { width: 10px; height: 10px; }
+html.spicekit-on ::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #fcee0a, #00f0ff);
+  border-radius: 8px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+/* Motion runs by default; the Shop switch can turn it off. */
+html.spicekit-on:not(.spicekit-motion) body,
+html.spicekit-on:not(.spicekit-motion) [data-testid="control-button-playpause"],
+html.spicekit-on:not(.spicekit-motion) [data-npv-root="true"] [data-testid="cover-art-image"] {
+  animation: none !important;
+}

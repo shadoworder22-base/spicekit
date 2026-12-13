@@ -1,0 +1,171 @@
+/*
+ * disco - Mirrorball party
+ * Colour beams sweep the room while the cover blooms like a mirrorball.
+ */
+
+:root,
+html.spicekit-on {
+  --spicekit-accent: #ff5cc8;
+  --spicekit-accent-2: #5ce1ff;
+  --spicekit-accent-soft: rgba(255, 92, 200, 0.16);
+  --spicekit-motion: 1;
+  --spicekit-deck: 1;
+  --spicekit-snow: 0;
+  --spicekit-stars: 0;
+  --spicekit-leaves: 0;
+  --spicekit-leaf: #a7f3d0;
+  --spicekit-leaf-2: #4ade80;
+
+  --background-base: #0b0614 !important;
+  --background-elevated-base: #1a1522 !important;
+  --background-elevated-highlight: #231f2c !important;
+  --background-highlight: #1f1a27 !important;
+  --background-tinted-base: rgba(255, 92, 200, 0.08) !important;
+  --background-tinted-highlight: rgba(255, 92, 200, 0.16) !important;
+  --background-press: #321431 !important;
+  --background-elevated-press: #41193c !important;
+  --background-tinted-press: rgba(92, 225, 255, 0.18) !important;
+
+  --text-base: #ffeffa !important;
+  --text-subdued: #79767e !important;
+  --text-bright-accent: var(--spicekit-accent) !important;
+
+  --essential-bright-accent: var(--spicekit-accent) !important;
+  --essential-subdued: #3c1738 !important;
+  --decorative-subdued: #171220 !important;
+}
+
+/* mirrorball party */
+html.spicekit-on body {
+  background:
+    linear-gradient(115deg, rgba(255, 92, 200, 0.24), transparent 32%, rgba(92, 225, 255, 0.2) 55%, transparent 76%) 0% 0% / 220% 220%,
+    linear-gradient(65deg, rgba(92, 225, 255, 0.16), transparent 40%, rgba(255, 92, 200, 0.16) 68%, transparent) 100% 0% / 240% 240%,
+    radial-gradient(50% 55% at 50% 112%, rgba(255, 92, 200, 0.22), transparent 62%) 50% 100% / 170% 170%,
+    var(--background-base) !important;
+  animation: sk-disco-bg 10s ease-in-out infinite alternate;
+}
+
+@keyframes sk-disco-bg {
+  from { background-position: 0% 0%, 100% 0%, 50% 100%; }
+  to { background-position: 100% 100%, 0% 100%, 40% 70%; }
+}
+
+/* ---- page surfaces ---- */
+html.spicekit-on #main,
+html.spicekit-on #main > div,
+html.spicekit-on [data-testid="root"] > div,
+html.spicekit-on div:has(> .main-view-container),
+html.spicekit-on .main-view-container,
+html.spicekit-on .main-view-container > div {
+  background-color: transparent !important;
+  background-image: none !important;
+}
+
+html.spicekit-on aside[data-testid="now-playing-bar"] {
+  border-radius: 0 !important;
+  background: #090510 !important;
+  border-top: 2px solid rgba(255, 92, 200, 0.45) !important;
+  box-shadow: inset 0 14px 30px rgba(0, 0, 0, 0.45) !important;
+}
+html.spicekit-on .main-view-container, nav:has([data-testid="left-sidebar-footer"]), aside:not([data-testid="now-playing-bar"]) {
+  border-radius: 12px !important;
+  overflow: hidden !important;
+  border: 1px solid rgba(11, 6, 20, 0.9) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), inset 0 0 70px rgba(0, 0, 0, 0.4) !important;
+}
+
+/* controls float over the bottom of the artwork */
+html.spicekit-deck-on [data-npv-root="true"] #spicekit-deck {
+  margin-top: -30px !important;
+  width: auto !important;
+  align-self: center !important;
+  padding: 6px 12px !important;
+  border-radius: 999px;
+  background: rgba(11, 6, 20, 0.74);
+  border: 1px solid rgba(255, 92, 200, 0.34);
+  backdrop-filter: blur(18px);
+  box-shadow: 0 14px 34px rgba(255, 92, 200, 0.18);
+  position: relative;
+  z-index: 3;
+}
+html.spicekit-deck-on [data-npv-root="true"] #spicekit-player { margin-top: -6px !important; }
+
+/* one glass pill instead of loose circles */
+html.spicekit-deck-on #spicekit-deck {
+  gap: 2px !important;
+  background: rgba(11, 6, 20, 0.62) !important;
+  border: 1px solid rgba(255, 92, 200, 0.26);
+  border-radius: 999px;
+  padding: 5px 9px !important;
+  width: auto !important;
+  backdrop-filter: blur(14px);
+}
+html.spicekit-deck-on #spicekit-deck .sk-deck-btn {
+  width: 34px !important;
+  height: 34px !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+html.spicekit-deck-on #spicekit-deck .sk-deck-main {
+  width: 44px !important;
+  height: 44px !important;
+  color: #090511 !important;
+}
+
+/* ---- the big cover ---- */
+html.spicekit-on aside[data-testid="now-playing-bar"] [data-testid="cover-art-image"] {
+  border-radius: 6px !important;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08) !important;
+}
+html.spicekit-on [data-npv-root="true"] [data-testid="cover-art-slot"] { padding: 0 !important; position: relative !important; }
+
+html.spicekit-on [data-npv-root="true"] [data-testid="cover-art-image"] {
+  border-radius: 50% !important;
+  animation: sk-disco-spin-glow 5s ease-in-out infinite !important;
+  will-change: filter;
+}
+@keyframes sk-disco-spin-glow {
+  0%, 100% { box-shadow: 0 0 0 2px rgba(255, 92, 200, 0.35), 0 0 26px rgba(255, 92, 200, 0.28), 0 18px 40px rgba(0, 0, 0, 0.5); }
+  50% { box-shadow: 0 0 0 3px rgba(92, 225, 255, 0.55), 0 0 60px rgba(255, 92, 200, 0.55), 0 18px 40px rgba(0, 0, 0, 0.5); }
+}
+
+html.spicekit-on [data-testid="control-button-playpause"] {
+  background: linear-gradient(135deg, #ff5cc8, #5ce1ff) !important;
+  color: #090511 !important;
+  border-radius: 999px !important;
+  box-shadow: 0 0 0 1px rgba(255, 92, 200, 0.55), 0 0 22px rgba(92, 225, 255, 0.4);
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+html.spicekit-on [data-testid="control-button-playpause"]:hover {
+  transform: scale(1.07);
+  box-shadow: 0 0 0 1px rgba(92, 225, 255, 0.8), 0 0 32px rgba(255, 92, 200, 0.55);
+}
+
+html.spicekit-on [data-testid="card-click-handler"] {
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+html.spicekit-on [data-testid="card-click-handler"]:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 14px 32px rgba(92, 225, 255, 0.16);
+}
+
+html.spicekit-on ::-webkit-scrollbar { width: 10px; height: 10px; }
+html.spicekit-on ::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #ff5cc8, #5ce1ff);
+  border-radius: 8px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+html.spicekit-on [data-testid="global-nav-bar"] {
+  background: linear-gradient(90deg, rgba(255, 92, 200, 0.16), transparent 45%, rgba(92, 225, 255, 0.16)) !important;
+  border-bottom: 1px solid rgba(255, 92, 200, 0.28) !important;
+}
+/* Motion runs by default; the Shop switch can turn it off. */
+html.spicekit-on:not(.spicekit-motion) body,
+html.spicekit-on:not(.spicekit-motion) [data-testid="control-button-playpause"],
+html.spicekit-on:not(.spicekit-motion) [data-npv-root="true"] [data-testid="cover-art-image"] {
+  animation: none !important;
+}

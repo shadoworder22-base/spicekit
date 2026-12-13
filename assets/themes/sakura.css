@@ -1,0 +1,145 @@
+/*
+ * sakura - drifting blossoms
+ * Soft rose light, falling petals and a polaroid cover.
+ */
+
+:root,
+html.spicekit-on {
+  --spicekit-accent: #ff9ec7;
+  --spicekit-accent-2: #ffd6a5;
+  --spicekit-accent-soft: rgba(255, 158, 199, 0.16);
+  --spicekit-motion: 1;
+  --spicekit-deck: 1;
+  --spicekit-snow: 0;
+  --spicekit-stars: 0;
+  --spicekit-leaves: 0;
+  --spicekit-leaf: #a7f3d0;
+  --spicekit-leaf-2: #4ade80;
+
+  --background-base: #170b12 !important;
+  --background-elevated-base: #251a20 !important;
+  --background-elevated-highlight: #2e232a !important;
+  --background-highlight: #2a1f25 !important;
+  --background-tinted-base: rgba(255, 158, 199, 0.08) !important;
+  --background-tinted-highlight: rgba(255, 158, 199, 0.16) !important;
+  --background-press: #3c232f !important;
+  --background-elevated-press: #4a2b3a !important;
+  --background-tinted-press: rgba(255, 214, 165, 0.18) !important;
+
+  --text-base: #fff5f9 !important;
+  --text-subdued: #7f797d !important;
+  --text-bright-accent: var(--spicekit-accent) !important;
+
+  --essential-bright-accent: var(--spicekit-accent) !important;
+  --essential-subdued: #452836 !important;
+  --decorative-subdued: #23171e !important;
+}
+
+/* drifting blossoms */
+html.spicekit-on body {
+  background:
+    radial-gradient(ellipse 3px 2px at 50% 50%, rgba(255, 158, 199, 0.8), transparent 70%) 0 0 / 210px 210px,
+    radial-gradient(ellipse 5px 3px at 50% 50%, rgba(255, 214, 165, 0.55), transparent 72%) 40px 60px / 330px 330px,
+    radial-gradient(circle, rgba(255, 255, 255, 0.4) 0 1px, transparent 1.6px) 90px 30px / 460px 460px,
+    radial-gradient(60% 60% at 20% 0%, rgba(255, 158, 199, 0.16), transparent 62%) 0% 0% / 160% 160%,
+    var(--background-base) !important;
+  animation: sk-sakura-bg 30s linear infinite;
+}
+
+@keyframes sk-sakura-bg {
+  from { background-position: 0 0, 40px 60px, 90px 30px, 0% 0%; }
+  to { background-position: 46px 420px, 120px 660px, 150px 920px, 40% 20%; }
+}
+
+/* ---- page surfaces ---- */
+html.spicekit-on #main,
+html.spicekit-on #main > div,
+html.spicekit-on [data-testid="root"] > div,
+html.spicekit-on div:has(> .main-view-container),
+html.spicekit-on .main-view-container,
+html.spicekit-on .main-view-container > div {
+  background-color: transparent !important;
+  background-image: none !important;
+}
+
+html.spicekit-on aside[data-testid="now-playing-bar"] {
+  margin: 0 12px 12px !important;
+  border-radius: 20px !important;
+  overflow: hidden !important;
+  border: 1px solid rgba(255, 158, 199, 0.26) !important;
+  background: linear-gradient(180deg, rgba(23, 11, 18, 0.78), rgba(23, 11, 18, 0.96)) !important;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55), 0 0 26px rgba(255, 214, 165, 0.12) !important;
+}
+html.spicekit-on .main-view-container, nav:has([data-testid="left-sidebar-footer"]), aside:not([data-testid="now-playing-bar"]) {
+  border-radius: 20px !important;
+  overflow: hidden !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+html.spicekit-on aside:not([data-testid="now-playing-bar"]) {
+  background-color: rgba(23, 11, 18, 0.62) !important;
+}
+
+/* small centered record with a narrow control column */
+html.spicekit-deck-on [data-npv-root="true"] div:has(> #spicekit-deck) { align-items: center !important; }
+html.spicekit-deck-on [data-npv-root="true"] div:has(> #spicekit-deck) > div:has([data-testid="cover-art-slot"]) {
+  width: 74% !important;
+  align-self: center !important;
+}
+html.spicekit-deck-on [data-npv-root="true"] #spicekit-player { width: 100% !important; }
+
+
+/* ---- the big cover ---- */
+html.spicekit-on aside[data-testid="now-playing-bar"] [data-testid="cover-art-image"] {
+  border-radius: 8px !important;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08) !important;
+}
+html.spicekit-on [data-npv-root="true"] [data-testid="cover-art-slot"] { padding: 0 !important; position: relative !important; }
+
+html.spicekit-on [data-npv-root="true"] [data-testid="cover-art-image"] {
+  border-radius: 3px !important;
+  border: 11px solid rgba(250, 246, 238, 0.96) !important;
+  border-bottom-width: 30px !important;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.55) !important;
+  animation: sk-sakura-spin-sway 11s ease-in-out infinite alternate !important;
+  will-change: transform;
+}
+@keyframes sk-sakura-spin-sway {
+  from { transform: rotate(-1.8deg); }
+  to { transform: rotate(1.4deg); }
+}
+
+html.spicekit-on [data-testid="control-button-playpause"] {
+  background: linear-gradient(135deg, #ff9ec7, #ffd6a5) !important;
+  color: #14090f !important;
+  border-radius: 999px !important;
+  box-shadow: 0 0 0 1px rgba(255, 158, 199, 0.55), 0 0 22px rgba(255, 214, 165, 0.4);
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+html.spicekit-on [data-testid="control-button-playpause"]:hover {
+  transform: scale(1.07);
+  box-shadow: 0 0 0 1px rgba(255, 214, 165, 0.8), 0 0 32px rgba(255, 158, 199, 0.55);
+}
+
+html.spicekit-on [data-testid="card-click-handler"] {
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+html.spicekit-on [data-testid="card-click-handler"]:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 14px 32px rgba(255, 214, 165, 0.16);
+}
+
+html.spicekit-on ::-webkit-scrollbar { width: 10px; height: 10px; }
+html.spicekit-on ::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #ff9ec7, #ffd6a5);
+  border-radius: 8px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+/* Motion runs by default; the Shop switch can turn it off. */
+html.spicekit-on:not(.spicekit-motion) body,
+html.spicekit-on:not(.spicekit-motion) [data-testid="control-button-playpause"],
+html.spicekit-on:not(.spicekit-motion) [data-npv-root="true"] [data-testid="cover-art-image"] {
+  animation: none !important;
+}
