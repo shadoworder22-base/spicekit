@@ -339,7 +339,7 @@ Drop a `.js` file into `assets/extensions/`. It runs after `inject.js`, so
 ## Runtime API (`window.SpiceKit`)
 
 ```js
-SpiceKit.version                 // "0.23.1"
+SpiceKit.version                 // "0.23.2"
 SpiceKit.catalog                 // { activeTheme, themes[], extensions[] }
 
 // lifecycle

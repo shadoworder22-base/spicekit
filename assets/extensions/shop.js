@@ -76,13 +76,13 @@
     el.id = STYLE_ID;
     el.textContent = [
       /* launcher lives in Spotify's nav bar, so style it by id */
-      '#spicekit-shop-btn.sk-top{display:grid;place-items:center;width:32px;height:32px;flex:none;',
-      'border:none;border-radius:50%;margin:0 6px;padding:0;cursor:pointer;color:#fff;',
+      '#spicekit-shop-btn.sk-top{display:grid;place-items:center;width:48px;height:48px;flex:none;',
+      'align-self:center;border:none;border-radius:50%;margin:0 0 0 8px;padding:0;cursor:pointer;color:#fff;',
       'background:linear-gradient(135deg,#7c5cff,#5b8cff);-webkit-app-region:no-drag;',
       'box-shadow:0 2px 10px rgba(124,92,255,.45);transition:filter .15s,transform .15s,box-shadow .15s}',
       '#spicekit-shop-btn.sk-top:hover{filter:brightness(1.12);transform:scale(1.06)}',
       '#spicekit-shop-btn.sk-top.is-open{box-shadow:0 0 0 2px rgba(255,255,255,.4),0 2px 14px rgba(124,92,255,.7)}',
-      '#spicekit-shop-btn.sk-top svg{width:18px;height:18px;display:block}',
+      '#spicekit-shop-btn.sk-top svg{width:22px;height:22px;display:block}',
       '#spicekit-shop-btn.sk-fab{position:fixed;top:10px;left:50%;transform:translateX(-50%);',
       'z-index:2147480600;display:flex;align-items:center;gap:6px;padding:8px 16px;',
       'border-radius:999px;border:none;background:linear-gradient(135deg,#7c5cff,#5b8cff);',
