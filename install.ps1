@@ -1,13 +1,13 @@
 # spicekit installer for Windows
 #
-#   iwr -useb https://raw.githubusercontent.com/adrianokokunja012-debug/spicekit/main/install.ps1 | iex
+#   iwr -useb https://raw.githubusercontent.com/shadoworder22-base/spicekit/main/install.ps1 | iex
 #
 # Downloads spicekit, gets Node.js 18+ if it is missing, applies the patch and
 # launches Spotify. Re-run any time to update; it is safe to run again.
 
 [CmdletBinding()]
 param(
-  [string]$Repo       = 'adrianokokunja012-debug/spicekit',
+  [string]$Repo       = 'shadoworder22-base/spicekit',
   [string]$Branch     = 'main',
   [string]$ZipUrl     = '',
   [string]$Theme      = 'default',

