@@ -27,6 +27,36 @@ try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::
 function Say($m) { Write-Host "spicekit  $m" -ForegroundColor Cyan }
 
 try {
+  # --- Don't install from an elevated window ---------------------------
+  # Spotify lives in the normal user's profile. An Administrator window sees
+  # the Administrator profile instead, which never has it, so the patch would
+  # fail after downloading everything. Stop before touching anything.
+  $elevated = $false
+  try {
+    $id = [Security.Principal.WindowsIdentity]::GetCurrent()
+    $elevated = (New-Object Security.Principal.WindowsPrincipal $id).IsInRole(
+      [Security.Principal.WindowsBuiltInRole]::Administrator)
+  } catch {}
+  if ($elevated -and -not (Test-Path (Join-Path $env:APPDATA 'Spotify\Apps'))) {
+    # If another Windows user owns the Spotify install, this window is the wrong
+    # one. Say which user it is instead of patching a profile the person cannot
+    # update later.
+    $others = @()
+    Get-ChildItem (Join-Path $env:SystemDrive 'Users') -Directory -ErrorAction SilentlyContinue | ForEach-Object {
+      if (Test-Path (Join-Path $_.FullName 'AppData\Roaming\Spotify\Apps')) { $others += $_.Name }
+    }
+    if ($others.Count -gt 0) {
+      throw @"
+This window is running as Administrator, but Spotify is installed for the
+Windows user "$($others[0])". A patch from here would not be seen by that
+Spotify, and "spicekit update" would not work for them.
+
+Close this window, open a normal PowerShell (Start menu -> "Windows PowerShell",
+do NOT use "Run as administrator"), and run the same command again.
+"@
+    }
+  }
+
   # --- Node.js ---------------------------------------------------------
   $node = $null
   $onPath = Get-Command node.exe -ErrorAction SilentlyContinue

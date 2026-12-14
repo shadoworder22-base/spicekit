@@ -6,7 +6,7 @@ const path = require('path');
 const crypto = require('crypto');
 const AdmZip = require('adm-zip');
 
-const { locate, isSpotifyRunning } = require('./spotify');
+const { locate, isSpotifyRunning, isElevated } = require('./spotify');
 const discord = require('./discord');
 
 const ASSETS = path.join(__dirname, '..', 'assets');
@@ -229,7 +229,7 @@ function stageInto(outDir, activeTheme, themeFile, extensions) {
   }
 
   const catalog = {
-    version: '0.23.0',
+    version: '0.23.1',
     repo: updateRepo(),
     activeTheme,
     themes: listThemes().map((name) => ({
@@ -287,7 +287,13 @@ function status() {
 
 function apply(options = {}) {
   const loc = locate();
-  if (!loc) throw new Error('Spotify install not found (no xpui.spa or xpui/index.html).');
+  if (!loc) {
+    throw new Error(
+      isElevated()
+        ? 'Spotify install not found. This window is running as Administrator, so it only looks in the Administrator profile - Spotify lives in your normal user profile. Open a normal PowerShell (no "Run as administrator") and run the same command again.'
+        : 'Spotify install not found (no xpui.spa or xpui/index.html). Open Spotify once, fully quit it, then run this again.'
+    );
+  }
 
   if (!options.force && isSpotifyRunning()) {
     throw new Error('Spotify is running. Fully quit it (tray -> Quit), then re-run. Use --force to bypass.');

@@ -339,7 +339,7 @@ Drop a `.js` file into `assets/extensions/`. It runs after `inject.js`, so
 ## Runtime API (`window.SpiceKit`)
 
 ```js
-SpiceKit.version                 // "0.23.0"
+SpiceKit.version                 // "0.23.1"
 SpiceKit.catalog                 // { activeTheme, themes[], extensions[] }
 
 // lifecycle
@@ -394,6 +394,10 @@ and seek are slider clicks — treat them as best-effort.
   update from overwriting it.
 - **Layout varies by build.** Auto-detects spa/folder/nested-spa. If `apply`
   says no HTML entry point, run `status` and inspect the bundle.
+- **Don't run the installer as Administrator.** Spotify lives in the signed-in
+  user's profile; an elevated window can belong to another Windows user, and the
+  patch (plus `spicekit` on PATH) would land in the wrong profile. The installer
+  detects this and stops before touching anything.
 - **The Store build** is sandboxed; patching may need the client fully closed
   and can be reverted by the Store. The classic desktop installer is simpler.
 - **Deep player control** (queue, exact playback state) needs hooks into

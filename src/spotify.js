@@ -102,4 +102,16 @@ function isSpotifyRunning() {
   }
 }
 
-module.exports = { locate, candidateAppsDirs, isSpotifyRunning };
+function isElevated() {
+  if (process.platform !== 'win32') {
+    return typeof process.getuid === 'function' && process.getuid() === 0;
+  }
+  try {
+    execFileSync('net', ['session'], { stdio: 'ignore', windowsHide: true });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+module.exports = { locate, candidateAppsDirs, isSpotifyRunning, isElevated };
