@@ -338,8 +338,8 @@ same styling:
   or run `node bin/spicekit.js apply --theme tribal-chief` (then restart
   Spotify).
 - **Standalone Spicetify theme** — the ready-to-install ZIP
-  `.zip/TribalChief-Spotify-Node18.zip`, with editable source and an Italian
-  README inside (`TribalChief/README.md`).
+  `.zip/TribalChief-Spotify-Node18.zip` (version 1.1.0), with editable source
+  and an Italian README inside (`TribalChief/README.md`).
 
 What the theme changes: off-white text on near-black panels, a printed Roman
 Reigns portrait on the Library panel (with the library rows scrolling over it),
@@ -365,6 +365,10 @@ and streaks are all embedded assets.
    `node install.cjs`.
 3. Restart Spotify. The Italian README covers the manual install and the
    `theme.js` requirement.
+
+To update an existing standalone install, quit Spotify fully, extract the new
+ZIP into a fresh folder and run `node install.cjs` again from the outer folder;
+your theme choice and the saved config backup are kept.
 
 **Rollback**
 
@@ -400,7 +404,9 @@ node build.cjs      # recompiles TribalChief/user.css from style.template.css + 
 ```
 
 Keep `style.template.css` and the live `assets/themes/tribal-chief.css` in
-sync, then re-run the installer and `spicetify apply`.
+sync, and keep `TribalChief/theme.js`'s wave block in sync with the wave code
+in `assets/runtime/inject.js`, then re-run the installer and
+`spicetify apply`.
 
 ## Adding a plugin
 
