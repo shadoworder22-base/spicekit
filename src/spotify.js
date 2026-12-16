@@ -12,31 +12,198 @@ const { execFileSync } = require('child_process');
  *   - a nested zip  : Apps/xpui/xpui.spa       (some builds)
  *
  * This module finds whichever is present and reports which shape it found.
+ *
+ * Windows note: Spotify is installed per user, inside that user's
+ * %APPDATA%\Spotify. A PowerShell window started with "Run as administrator"
+ * can belong to a different account (or point at the Administrator profile),
+ * so the profile is resolved first: normally the current user, but when this
+ * process is elevated and the current profile has no usable Spotify bundle,
+ * the other Windows profiles are scanned and the one whose Spotify was used
+ * most recently wins. Everything else (data dir, install, launch) follows that
+ * profile, so an elevated install patches the right Spotify.
  */
 
-function candidateAppsDirs() {
-  const dirs = [];
-  const home = os.homedir();
+const SKIP_PROFILES = new Set(['public', 'default', 'default user', 'all users']);
+
+function currentHome() {
+  return os.homedir();
+}
+
+function windowsUsersRoot() {
+  return path.join(process.env.SystemDrive || 'C:', 'Users');
+}
+
+function windowsUserHomes() {
+  const root = windowsUsersRoot();
+  let entries = [];
+  try {
+    entries = fs.readdirSync(root, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+  return entries
+    .filter((e) => e.isDirectory() && !SKIP_PROFILES.has(e.name.toLowerCase()))
+    .map((e) => path.join(root, e.name));
+}
+
+function classicSpotify(home) {
+  return path.join(home, 'AppData', 'Roaming', 'Spotify');
+}
+
+/** Microsoft Store Spotify package folders for a profile. */
+function storePackages(home) {
+  const pkgRoot = path.join(home, 'AppData', 'Local', 'Packages');
+  let names = [];
+  try {
+    names = fs.readdirSync(pkgRoot);
+  } catch {
+    return [];
+  }
+  return names
+    .filter((name) => name.startsWith('SpotifyAB.SpotifyMusic_'))
+    .map((name) => path.join(pkgRoot, name));
+}
+
+function hasBundle(appsDir) {
+  return (
+    fs.existsSync(path.join(appsDir, 'xpui.spa')) ||
+    fs.existsSync(path.join(appsDir, 'xpui', 'index.html')) ||
+    fs.existsSync(path.join(appsDir, 'xpui', 'xpui.spa'))
+  );
+}
+
+/** True when this profile has a Spotify UI bundle we can patch. */
+function profileHasSpotify(home) {
+  if (process.platform !== 'win32') return true;
+  if (hasBundle(path.join(classicSpotify(home), 'Apps'))) return true;
+  for (const base of storePackages(home)) {
+    if (hasBundle(path.join(base, 'LocalState', 'Spotify', 'Apps'))) return true;
+  }
+  return false;
+}
+
+/** Newest write time of the Spotify client in a profile, for ranking. */
+function profileSpotifyStamp(home) {
+  const candidates = [
+    path.join(classicSpotify(home), 'Spotify.exe'),
+    path.join(classicSpotify(home), 'Apps', 'xpui.spa'),
+    path.join(classicSpotify(home), 'Apps'),
+    ...storePackages(home),
+  ];
+  let newest = 0;
+  for (const p of candidates) {
+    try {
+      newest = Math.max(newest, fs.statSync(p).mtimeMs);
+    } catch {
+      /* missing is fine */
+    }
+  }
+  return newest;
+}
+
+let cachedProfile = null;
+
+/**
+ * The Windows profile that owns Spotify.
+ * Returns { home, current, redirected, user }.
+ */
+function spotifyProfile() {
+  if (cachedProfile) return cachedProfile;
+
+  const home = currentHome();
+  const result = {
+    home,
+    current: true,
+    redirected: false,
+    user: path.basename(home),
+  };
 
   if (process.platform === 'win32') {
-    if (process.env.APPDATA) {
-      dirs.push(path.join(process.env.APPDATA, 'Spotify', 'Apps'));
+    // The installer sets this after it resolves the real profile, so the
+    // elevated Node process and the PowerShell script agree on the target.
+    const override = String(process.env.SPICEKIT_HOME || '').trim();
+    if (override) {
+      const resolved = path.resolve(override);
+      if (fs.existsSync(resolved)) {
+        result.home = resolved;
+        result.current = resolved.toLowerCase() === path.resolve(home).toLowerCase();
+        result.redirected = !result.current;
+        result.user = path.basename(resolved);
+        cachedProfile = result;
+        return result;
+      }
     }
-    if (process.env.LOCALAPPDATA) {
-      const pkgRoot = path.join(process.env.LOCALAPPDATA, 'Packages');
-      let entries = [];
-      try {
-        entries = fs.existsSync(pkgRoot) ? fs.readdirSync(pkgRoot) : [];
-      } catch {
-        entries = [];
+
+    if (isElevated() && !profileHasSpotify(home)) {
+      const candidates = windowsUserHomes()
+        .filter((other) => other.toLowerCase() !== home.toLowerCase())
+        .filter(profileHasSpotify)
+        .map((other) => ({ home: other, stamp: profileSpotifyStamp(other) }))
+        .sort((a, b) => b.stamp - a.stamp);
+      if (candidates.length) {
+        result.home = candidates[0].home;
+        result.current = false;
+        result.redirected = true;
+        result.user = path.basename(candidates[0].home);
       }
-      for (const name of entries) {
-        if (!name.startsWith('SpotifyAB.SpotifyMusic_')) continue;
-        const base = path.join(pkgRoot, name);
-        dirs.push(path.join(base, 'LocalState', 'Spotify', 'Apps'));
-        dirs.push(path.join(base, 'LocalState', 'Spotify', 'Apps', 'xpui'));
-        dirs.push(path.join(base, 'LocalCache', 'Roaming', 'Spotify', 'Apps'));
+    }
+  }
+
+  cachedProfile = result;
+  return result;
+}
+
+/** The profile home that owns the Spotify install and the .spicekit state. */
+function dataHome() {
+  return spotifyProfile().home;
+}
+
+/** The Spotify launcher for the resolved profile, when it exists. */
+function spotifyExe() {
+  if (process.platform === 'win32') {
+    const exe = path.join(classicSpotify(spotifyProfile().home), 'Spotify.exe');
+    if (fs.existsSync(exe)) return exe;
+    if (process.env.APPDATA) {
+      const fallback = path.join(process.env.APPDATA, 'Spotify', 'Spotify.exe');
+      if (fs.existsSync(fallback)) return fallback;
+    }
+    return null;
+  }
+  return null;
+}
+
+function candidateAppsDirs(home = spotifyProfile().home) {
+  const dirs = [];
+
+  if (process.platform === 'win32') {
+    dirs.push(path.join(classicSpotify(home), 'Apps'));
+
+    // Redirected %APPDATA% (roaming profiles) on the current user.
+    if (home.toLowerCase() === currentHome().toLowerCase()) {
+      if (process.env.APPDATA) {
+        dirs.push(path.join(process.env.APPDATA, 'Spotify', 'Apps'));
       }
+      if (process.env.LOCALAPPDATA) {
+        for (const name of (() => {
+          try {
+            return fs.readdirSync(path.join(process.env.LOCALAPPDATA, 'Packages'));
+          } catch {
+            return [];
+          }
+        })()) {
+          if (!name.startsWith('SpotifyAB.SpotifyMusic_')) continue;
+          const base = path.join(process.env.LOCALAPPDATA, 'Packages', name);
+          dirs.push(path.join(base, 'LocalState', 'Spotify', 'Apps'));
+          dirs.push(path.join(base, 'LocalState', 'Spotify', 'Apps', 'xpui'));
+          dirs.push(path.join(base, 'LocalCache', 'Roaming', 'Spotify', 'Apps'));
+        }
+      }
+    }
+
+    for (const base of storePackages(home)) {
+      dirs.push(path.join(base, 'LocalState', 'Spotify', 'Apps'));
+      dirs.push(path.join(base, 'LocalState', 'Spotify', 'Apps', 'xpui'));
+      dirs.push(path.join(base, 'LocalCache', 'Roaming', 'Spotify', 'Apps'));
     }
   } else if (process.platform === 'darwin') {
     dirs.push(path.join(home, 'Library', 'Application Support', 'Spotify', 'Apps'));
@@ -52,29 +219,30 @@ function candidateAppsDirs() {
 
 /**
  * Returns one of:
- *   { appsDir, mode: 'spa',    spaPath, xpuiDir }
- *   { appsDir, mode: 'folder', xpuiDir, indexHtml }
+ *   { home, appsDir, mode: 'spa',    spaPath, xpuiDir }
+ *   { home, appsDir, mode: 'folder', xpuiDir, indexHtml }
  * or null when no install is found.
  */
 function locate() {
-  for (const appsDir of candidateAppsDirs()) {
+  const profile = spotifyProfile();
+  for (const appsDir of candidateAppsDirs(profile.home)) {
     // Classic: the bundle lives directly in Apps/.
     const spaPath = path.join(appsDir, 'xpui.spa');
     if (fs.existsSync(spaPath) && fs.statSync(spaPath).isFile()) {
-      return { appsDir, mode: 'spa', spaPath, xpuiDir: path.join(appsDir, 'xpui') };
+      return { home: profile.home, appsDir, mode: 'spa', spaPath, xpuiDir: path.join(appsDir, 'xpui') };
     }
 
     // Already-extracted UI folder.
     const xpuiDir = path.join(appsDir, 'xpui');
     const indexHtml = path.join(xpuiDir, 'index.html');
     if (fs.existsSync(indexHtml) && fs.statSync(indexHtml).isFile()) {
-      return { appsDir, mode: 'folder', xpuiDir, indexHtml };
+      return { home: profile.home, appsDir, mode: 'folder', xpuiDir, indexHtml };
     }
 
     // Bundle nested one level down.
     const nestedSpa = path.join(xpuiDir, 'xpui.spa');
     if (fs.existsSync(nestedSpa) && fs.statSync(nestedSpa).isFile()) {
-      return { appsDir, mode: 'spa', spaPath: nestedSpa, xpuiDir };
+      return { home: profile.home, appsDir, mode: 'spa', spaPath: nestedSpa, xpuiDir };
     }
   }
   return null;
@@ -106,6 +274,15 @@ function isElevated() {
   if (process.platform !== 'win32') {
     return typeof process.getuid === 'function' && process.getuid() === 0;
   }
+  // Integrity level from `whoami /groups` - no services involved, so it works
+  // on locked-down machines where `net session` is unavailable.
+  try {
+    const out = execFileSync('whoami', ['/groups'], { encoding: 'utf8', windowsHide: true });
+    if (/S-1-16-(12288|16384)/i.test(out)) return true;
+    return false;
+  } catch {
+    /* fall through */
+  }
   try {
     execFileSync('net', ['session'], { stdio: 'ignore', windowsHide: true });
     return true;
@@ -114,4 +291,13 @@ function isElevated() {
   }
 }
 
-module.exports = { locate, candidateAppsDirs, isSpotifyRunning, isElevated };
+module.exports = {
+  locate,
+  candidateAppsDirs,
+  isSpotifyRunning,
+  isElevated,
+  spotifyProfile,
+  profileHasSpotify,
+  dataHome,
+  spotifyExe,
+};

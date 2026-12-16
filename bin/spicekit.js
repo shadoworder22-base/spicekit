@@ -80,6 +80,7 @@ switch (cmd) {
       backup: s.backupExists,
       theme: s.state.theme || '(none)',
       extensions: s.state.extensions || [],
+      windowsUser: s.redirected ? `${s.windowsUser} (different Windows user)` : s.windowsUser,
     });
     break;
   }

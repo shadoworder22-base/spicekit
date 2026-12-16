@@ -26,34 +26,119 @@ try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::
 
 function Say($m) { Write-Host "spicekit  $m" -ForegroundColor Cyan }
 
+# Add a folder to another Windows user's PATH. Used when this window is
+# elevated and Spotify belongs to a different profile: the normal per-user
+# registry write would land on the Administrator instead. Returns $true when
+# the folder is on that user's PATH afterwards.
+function Add-UserPath($homeDir, $dir) {
+  try {
+    $sid = $null
+    try {
+      $sid = (Get-CimInstance Win32_UserProfile -ErrorAction Stop |
+        Where-Object { $_.LocalPath -eq $homeDir } |
+        Select-Object -First 1).SID
+    } catch {}
+    if (-not $sid) {
+      try {
+        $sid = (New-Object System.Security.Principal.NTAccount((Split-Path $homeDir -Leaf))).Translate(
+          [System.Security.Principal.SecurityIdentifier]).Value
+      } catch {}
+    }
+    if (-not $sid) { return $false }
+
+    $key = "Registry::HKEY_USERS\$sid\Environment"
+    if (-not (Test-Path $key)) { return $false }
+
+    $current = (Get-ItemProperty -Path $key -Name Path -ErrorAction SilentlyContinue).Path
+    $parts = @($current -split ';' | Where-Object { $_ })
+    if ($parts -contains $dir) { return $true }
+    $parts += $dir
+    New-ItemProperty -Path $key -Name Path -Value ($parts -join ';') -PropertyType ExpandString -Force | Out-Null
+    return $true
+  } catch {
+    return $false
+  }
+}
+
 try {
-  # --- Don't install from an elevated window ---------------------------
-  # Spotify lives in the normal user's profile. An Administrator window sees
-  # the Administrator profile instead, which never has it, so the patch would
-  # fail after downloading everything. Stop before touching anything.
+  # --- Which Windows user owns Spotify? --------------------------------
+  # Spotify is installed per user, inside that user's %APPDATA%\Spotify. A
+  # window started with "Run as administrator" can belong to a different
+  # account, so the real profile is resolved first and everything after this
+  # (install folder, patch, state, launch) is pointed at it. This is what makes
+  # the same one-liner work from an elevated PowerShell.
   $elevated = $false
   try {
     $id = [Security.Principal.WindowsIdentity]::GetCurrent()
     $elevated = (New-Object Security.Principal.WindowsPrincipal $id).IsInRole(
       [Security.Principal.WindowsBuiltInRole]::Administrator)
   } catch {}
-  if ($elevated -and -not (Test-Path (Join-Path $env:APPDATA 'Spotify\Apps'))) {
-    # If another Windows user owns the Spotify install, this window is the wrong
-    # one. Say which user it is instead of patching a profile the person cannot
-    # update later.
-    $others = @()
-    Get-ChildItem (Join-Path $env:SystemDrive 'Users') -Directory -ErrorAction SilentlyContinue | ForEach-Object {
-      if (Test-Path (Join-Path $_.FullName 'AppData\Roaming\Spotify\Apps')) { $others += $_.Name }
-    }
-    if ($others.Count -gt 0) {
-      throw @"
-This window is running as Administrator, but Spotify is installed for the
-Windows user "$($others[0])". A patch from here would not be seen by that
-Spotify, and "spicekit update" would not work for them.
 
-Close this window, open a normal PowerShell (Start menu -> "Windows PowerShell",
-do NOT use "Run as administrator"), and run the same command again.
+  function Test-SpotifyApps($appsDir) {
+    if (-not $appsDir) { return $false }
+    foreach ($rel in 'xpui.spa', 'xpui\index.html', 'xpui\xpui.spa') {
+      if (Test-Path (Join-Path $appsDir $rel)) { return $true }
+    }
+    return $false
+  }
+
+  function Test-SpotifyProfile($homeDir) {
+    if (-not $homeDir) { return $false }
+    if (Test-SpotifyApps (Join-Path $homeDir 'AppData\Roaming\Spotify\Apps')) { return $true }
+    $pkgRoot = Join-Path $homeDir 'AppData\Local\Packages'
+    if (Test-Path $pkgRoot) {
+      $hit = Get-ChildItem $pkgRoot -Directory -Filter 'SpotifyAB.SpotifyMusic_*' -ErrorAction SilentlyContinue |
+        Where-Object { Test-SpotifyApps (Join-Path $_.FullName 'LocalState\Spotify\Apps') } |
+        Select-Object -First 1
+      if ($hit) { return $true }
+    }
+    return $false
+  }
+
+  $targetHome = $env:USERPROFILE
+  $redirected = $false
+  $targetUser = Split-Path $targetHome -Leaf
+
+  if ($elevated -and -not (Test-SpotifyProfile $targetHome)) {
+    $candidates = @()
+    Get-ChildItem (Join-Path $env:SystemDrive 'Users') -Directory -ErrorAction SilentlyContinue | ForEach-Object {
+      if ($_.Name -notmatch '^(Public|Default|Default User|All Users)$' -and (Test-SpotifyProfile $_.FullName)) {
+        $stamp = 0
+        foreach ($probe in 'AppData\Roaming\Spotify\Spotify.exe', 'AppData\Roaming\Spotify\Apps\xpui.spa') {
+          $p = Join-Path $_.FullName $probe
+          if (Test-Path $p) {
+            $t = (Get-Item $p).LastWriteTimeUtc.Ticks
+            if ($t -gt $stamp) { $stamp = $t }
+          }
+        }
+        $candidates += [pscustomobject]@{ Home = $_.FullName; Name = $_.Name; Stamp = $stamp }
+      }
+    }
+    $best = $candidates | Sort-Object Stamp -Descending | Select-Object -First 1
+    if ($best) {
+      $targetHome = $best.Home
+      $targetUser = $best.Name
+      $redirected = $true
+    }
+  }
+
+  if (-not (Test-SpotifyProfile $targetHome)) {
+    throw @"
+Spotify was not found in any Windows profile on this PC.
+
+Open Spotify once (so it finishes installing itself), fully quit it from the
+tray, then run the same command again.
 "@
+  }
+
+  if ($redirected) {
+    Say "this window is elevated - patching the Spotify in $targetUser's profile"
+    $env:SPICEKIT_HOME = $targetHome
+    $env:USERPROFILE  = $targetHome
+    $env:APPDATA      = Join-Path $targetHome 'AppData\Roaming'
+    $env:LOCALAPPDATA = Join-Path $targetHome 'AppData\Local'
+    if (-not $PSBoundParameters.ContainsKey('InstallDir')) {
+      $InstallDir = Join-Path $env:LOCALAPPDATA 'spicekit'
     }
   }
 
@@ -186,19 +271,35 @@ do NOT use "Run as administrator"), and run the same command again.
   }
 
   if (-not $SkipApply -and -not $NoLaunch) {
-    $spotifyExe = Join-Path $env:APPDATA 'Spotify\Spotify.exe'
-    if (Test-Path $spotifyExe) { Start-Process $spotifyExe }
+    $spotifyExe = Join-Path $targetHome 'AppData\Roaming\Spotify\Spotify.exe'
+    if (Test-Path $spotifyExe) {
+      if ($elevated) {
+        # explorer.exe runs as the signed-in user, so Spotify starts unelevated
+        # with the right profile instead of as Administrator.
+        Start-Process explorer.exe -ArgumentList ('"' + $spotifyExe + '"')
+      } else {
+        Start-Process $spotifyExe
+      }
+    }
   }
 
   # Put `spicekit` on PATH so updates are one word from any PowerShell.
   if (-not $NoPath) {
-    $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
-    $parts = @($userPath -split ';' | Where-Object { $_ })
-    if ($parts -notcontains $InstallDir) {
-      [Environment]::SetEnvironmentVariable('Path', (($parts + $InstallDir) -join ';'), 'User')
-      Say 'added the install folder to your user PATH (new terminals pick it up)'
+    if ($redirected) {
+      if (Add-UserPath $targetHome $InstallDir) {
+        Say "added the install folder to $targetUser's PATH (available after signing out and back in)"
+      } else {
+        Say "spicekit is installed - re-run this one-liner to update it later"
+      }
+    } else {
+      $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+      $parts = @($userPath -split ';' | Where-Object { $_ })
+      if ($parts -notcontains $InstallDir) {
+        [Environment]::SetEnvironmentVariable('Path', (($parts + $InstallDir) -join ';'), 'User')
+        Say 'added the install folder to your user PATH (new terminals pick it up)'
+      }
+      if (-not (($env:Path -split ';') -contains $InstallDir)) { $env:Path = "$env:Path;$InstallDir" }
     }
-    if (-not (($env:Path -split ';') -contains $InstallDir)) { $env:Path = "$env:Path;$InstallDir" }
   }
 
   Say "installed to $InstallDir"

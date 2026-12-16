@@ -6,7 +6,7 @@ const path = require('path');
 const crypto = require('crypto');
 const AdmZip = require('adm-zip');
 
-const { locate, isSpotifyRunning, isElevated } = require('./spotify');
+const { locate, isSpotifyRunning, isElevated, spotifyProfile, dataHome } = require('./spotify');
 const discord = require('./discord');
 
 const ASSETS = path.join(__dirname, '..', 'assets');
@@ -14,7 +14,10 @@ const RUNTIME = path.join(ASSETS, 'runtime');
 const THEMES = path.join(ASSETS, 'themes');
 const EXTENSIONS = path.join(ASSETS, 'extensions');
 
-const DATA_DIR = path.join(os.homedir(), '.spicekit');
+// State and the pristine backup live beside the Spotify they belong to, so an
+// elevated install (which may target another Windows user's profile) keeps its
+// backup with that user's Spotify instead of in the Administrator profile.
+const DATA_DIR = path.join(dataHome(), '.spicekit');
 const BACKUP_SPA = path.join(DATA_DIR, 'xpui.spa.backup');
 const STATE_FILE = path.join(DATA_DIR, 'state.json');
 
@@ -261,8 +264,9 @@ function stageInto(outDir, activeTheme, themeFile, extensions) {
 function status() {
   const loc = locate();
   const state = readState();
+  const profile = spotifyProfile();
   if (!loc) {
-    return { installed: false, patched: false, state };
+    return { installed: false, patched: false, state, windowsUser: profile.user, redirected: profile.redirected };
   }
   const liveFile = loc.mode === 'spa' ? loc.spaPath : loc.indexHtml;
   const currentHash = hashFile(liveFile);
@@ -278,6 +282,8 @@ function status() {
     backupExists: fs.existsSync(BACKUP_SPA),
     state,
     member: discord.status(),
+    windowsUser: profile.user,
+    redirected: profile.redirected,
   };
 }
 
@@ -288,9 +294,10 @@ function status() {
 function apply(options = {}) {
   const loc = locate();
   if (!loc) {
+    const profile = spotifyProfile();
     throw new Error(
       isElevated()
-        ? 'Spotify install not found. This window is running as Administrator, so it only looks in the Administrator profile - Spotify lives in your normal user profile. Open a normal PowerShell (no "Run as administrator") and run the same command again.'
+        ? `Spotify install not found. Checked the Windows profiles on this PC (this window runs as Administrator, so it also looked in ${profile.user}'s profile and any other user with Spotify) - nothing usable was there. Open Spotify once as the normal user, fully quit it, then run this again. If Spotify belongs to another Windows user, log in as that user and run it there.`
         : 'Spotify install not found (no xpui.spa or xpui/index.html). Open Spotify once, fully quit it, then run this again.'
     );
   }

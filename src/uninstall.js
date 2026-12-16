@@ -1,16 +1,16 @@
 'use strict';
 
 const fs = require('fs');
-const os = require('os');
 const path = require('path');
 const readline = require('readline');
 const { spawn, spawnSync } = require('child_process');
 
 const patcher = require('./patcher');
 const { stopSpotify } = require('./update');
+const { dataHome } = require('./spotify');
 
 const ROOT = path.join(__dirname, '..');
-const DATA_DIR = path.join(os.homedir(), '.spicekit');
+const DATA_DIR = path.join(dataHome(), '.spicekit');
 
 function ask(question) {
   return new Promise((resolve) => {

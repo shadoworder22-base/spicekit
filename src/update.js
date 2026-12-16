@@ -143,8 +143,16 @@ function stopSpotify() {
 function launchSpotify() {
   try {
     if (process.platform === 'win32') {
-      const exe = path.join(process.env.APPDATA || '', 'Spotify', 'Spotify.exe');
-      if (fs.existsSync(exe)) spawn(exe, [], { detached: true, stdio: 'ignore' }).unref();
+      const { spotifyExe, isElevated } = require('./spotify');
+      const exe = spotifyExe();
+      if (!exe) return;
+      if (isElevated()) {
+        // Explorer runs as the signed-in user, so this launches Spotify
+        // unelevated (and with that user's %APPDATA%) from an admin window.
+        spawn('explorer.exe', [exe], { detached: true, stdio: 'ignore' }).unref();
+        return;
+      }
+      spawn(exe, [], { detached: true, stdio: 'ignore' }).unref();
     } else if (process.platform === 'darwin') {
       spawn('open', ['-a', 'Spotify'], { detached: true, stdio: 'ignore' }).unref();
     } else {

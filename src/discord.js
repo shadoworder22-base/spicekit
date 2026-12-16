@@ -20,13 +20,13 @@
  */
 
 const fs = require('fs');
-const os = require('os');
 const path = require('path');
 const http = require('http');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
+const { dataHome } = require('./spotify');
 
-const DATA_DIR = path.join(os.homedir(), '.spicekit');
+const DATA_DIR = path.join(dataHome(), '.spicekit');
 const AUTH_FILE = path.join(DATA_DIR, 'discord.json');
 
 const GUILD_ID = '1560691424817586247';
