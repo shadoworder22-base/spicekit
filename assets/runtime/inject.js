@@ -134,31 +134,60 @@
       '50%{transform:translate3d(-12px,48vh,0) rotate(160deg) scaleX(-1)}',
       '74%{transform:translate3d(20px,78vh,0) rotate(250deg) scaleX(1)}',
       '92%{opacity:.95}100%{transform:translate3d(-20px,112vh,0) rotate(360deg) scaleX(-1);opacity:0}}',
-      /* Update gate: shown when this build is older than the published release. */
-      '#spicekit-update{position:fixed;left:8px;top:64px;width:calc(100vw - 16px);height:calc(100vh - 160px);',
-      'z-index:2147482500;display:flex;align-items:center;justify-content:center;border-radius:10px;',
-      'color:#ececf5;font:14px/1.5 system-ui,"Segoe UI",sans-serif;background:rgba(8,8,12,.74);',
-      'backdrop-filter:blur(6px)}',
-      '#spicekit-update .sk-up-card{width:min(520px,calc(100% - 32px));padding:30px 34px;border-radius:16px;',
-      'background:linear-gradient(180deg,#1d1d29,#121219);border:1px solid rgba(124,92,255,.38);',
-      'box-shadow:0 24px 70px rgba(0,0,0,.65);text-align:center}',
-      '#spicekit-update .sk-up-kicker{display:inline-block;padding:5px 10px;border-radius:999px;',
-      'font:800 10px/1 system-ui,"Segoe UI",sans-serif;letter-spacing:.12em;text-transform:uppercase;',
-      'color:#fff;background:#7c5cff}',
-      '#spicekit-update h1{margin:14px 0 6px;font-size:26px;letter-spacing:-.02em;font-weight:800}',
-      '#spicekit-update p{margin:8px 0;color:#b9b9cc}',
-      '#spicekit-update .sk-up-ver{color:#fff;font-variant-numeric:tabular-nums}',
-      '#spicekit-update .sk-up-row{display:flex;justify-content:center;align-items:center;gap:8px;margin:14px 0}',
-      '#spicekit-update code{font:600 14px/1 ui-monospace,Consolas,monospace;color:#e9e4ff;',
-      'background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.12);padding:11px 14px;border-radius:8px}',
-      '#spicekit-update button{all:unset;box-sizing:border-box;cursor:pointer;padding:10px 16px;',
-      'border-radius:999px;background:rgba(255,255,255,.1);color:#ececf5;font-weight:700;font-size:12px}',
+      /* Update gate: full-screen lock with a step-by-step update tutorial. */
+      'html.spicekit-update-required,html.spicekit-update-required body{overflow:hidden!important}',
+      '#spicekit-update{position:fixed;inset:0;width:100vw;height:100vh;margin:0;padding:28px 20px;box-sizing:border-box;',
+      'z-index:2147483647;display:flex;align-items:flex-start;justify-content:center;overflow:auto;',
+      'color:#f3f0f6;font:14px/1.55 system-ui,"Segoe UI",sans-serif;text-align:left;',
+      'background:radial-gradient(ellipse at 50% 14%,#2b131b 0%,#120a0f 44%,#070509 100%);',
+      'user-select:none;-webkit-user-select:none}',
+      '#spicekit-update *{box-sizing:border-box}',
+      '#spicekit-update .sk-up-card{width:min(640px,100%);margin:auto;padding:34px 38px 28px;border-radius:22px;',
+      'background:linear-gradient(180deg,#1e1218 0%,#120b10 100%);border:1px solid rgba(255,86,108,.34);',
+      'box-shadow:0 34px 100px rgba(0,0,0,.72),0 0 90px rgba(255,45,72,.13),inset 0 1px 0 rgba(255,255,255,.06);text-align:center}',
+      '#spicekit-update .sk-up-kicker{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;',
+      'font:800 10.5px/1 system-ui,"Segoe UI",sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#fff;',
+      'background:linear-gradient(135deg,#ff3b5c,#b91632);box-shadow:0 6px 22px rgba(255,45,72,.35)}',
+      '#spicekit-update .sk-up-kicker::before{content:"";width:6px;height:6px;border-radius:50%;background:#fff;box-shadow:0 0 8px #fff}',
+      '#spicekit-update h1{margin:18px 0 8px;font-size:clamp(23px,3vw,31px);line-height:1.12;letter-spacing:-.025em;font-weight:800}',
+      '#spicekit-update .sk-up-lead{margin:0 auto;max-width:500px;color:#c8c1cc;font-size:14.5px}',
+      '#spicekit-update .sk-up-vers{display:flex;justify-content:center;align-items:center;gap:10px;margin:20px 0 22px;flex-wrap:wrap}',
+      '#spicekit-update .sk-up-pill{display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border-radius:999px;',
+      'background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);color:#a9a2b2;font-size:11.5px;font-weight:600}',
+      '#spicekit-update .sk-up-pill-new{background:rgba(255,59,92,.14);border-color:rgba(255,86,108,.38);color:#ffc9d2}',
+      '#spicekit-update .sk-up-ver{color:#fff;font-variant-numeric:tabular-nums;font-weight:800}',
+      '#spicekit-update .sk-up-arrow{color:#ff6b83;font-weight:800}',
+      '#spicekit-update .sk-up-steps{list-style:none;margin:0;padding:0;display:grid;gap:10px;text-align:left}',
+      '#spicekit-update .sk-up-steps li{display:flex;gap:13px;align-items:flex-start;padding:13px 15px;border-radius:14px;',
+      'background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.07)}',
+      '#spicekit-update .sk-up-n{flex:0 0 26px;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;',
+      'font:800 12px/1 system-ui,"Segoe UI",sans-serif;color:#fff;background:linear-gradient(135deg,#ff3b5c,#c01c38);',
+      'box-shadow:0 4px 14px rgba(255,45,72,.3);margin-top:1px}',
+      '#spicekit-update .sk-up-step{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}',
+      '#spicekit-update .sk-up-step b{font-size:13.5px;font-weight:800;color:#fff}',
+      '#spicekit-update .sk-up-step span{font-size:12.5px;color:#aaa2b4;line-height:1.45}',
+      '#spicekit-update .sk-up-step em{font-style:normal;color:#fff;font-weight:700}',
+      '#spicekit-update .sk-up-cmd{display:flex;align-items:center;gap:8px;margin:7px 0 4px;flex-wrap:wrap}',
+      '#spicekit-update code{font:700 14px/1 ui-monospace,Consolas,"Cascadia Mono",monospace;color:#ffe3e8;',
+      'background:rgba(0,0,0,.52);border:1px solid rgba(255,86,108,.3);padding:11px 14px;border-radius:9px;',
+      'user-select:text;-webkit-user-select:text}',
+      '#spicekit-update button{all:unset;box-sizing:border-box;cursor:pointer;padding:10px 17px;',
+      'border-radius:999px;background:rgba(255,255,255,.1);color:#f3f0f6;font:700 12px/1 system-ui,"Segoe UI",sans-serif;',
+      'transition:background .15s,transform .15s,filter .15s}',
       '#spicekit-update button:hover{background:rgba(255,255,255,.18)}',
+      '#spicekit-update button:active{transform:translateY(1px)}',
       '#spicekit-update button[disabled]{opacity:.6;cursor:default}',
-      '#spicekit-update .sk-up-retry{background:#7c5cff;color:#fff;margin-top:6px}',
-      '#spicekit-update .sk-up-retry:hover{background:#7c5cff;filter:brightness(1.12)}',
-      '#spicekit-update .sk-up-fine{margin-top:14px;font-size:11px;color:#85859b}',
-      '#spicekit-update .sk-up-fine code{font-size:11px;padding:2px 5px;border-radius:4px}',
+      '#spicekit-update .sk-up-cmd button{padding:10px 15px}',
+      '#spicekit-update .sk-up-actions{display:flex;justify-content:center;margin:20px 0 0}',
+      '#spicekit-update .sk-up-retry{background:linear-gradient(135deg,#ff3b5c,#c81e3b);color:#fff;padding:13px 24px;font-size:13px;',
+      'box-shadow:0 10px 26px rgba(255,45,72,.26)}',
+      '#spicekit-update .sk-up-retry:hover{background:linear-gradient(135deg,#ff3b5c,#c81e3b);filter:brightness(1.12)}',
+      '#spicekit-update .sk-up-status{min-height:18px;margin:10px 0 0;text-align:center;font-size:12px;font-weight:600}',
+      '#spicekit-update .sk-up-status.bad{color:#ff9aaa}',
+      '#spicekit-update .sk-up-status.ok{color:#8ef0b0}',
+      '#spicekit-update .sk-up-fine{margin:12px 0 0;padding-top:14px;border-top:1px solid rgba(255,255,255,.07);',
+      'font-size:11.5px;line-height:1.55;color:#7d7585;text-align:center}',
+      '#spicekit-update .sk-up-fine code{font-size:11px;padding:2px 6px;border-radius:5px;border-color:rgba(255,255,255,.12);color:#c9c1d2;background:rgba(255,255,255,.05)}',
     ].join('');
     (document.head || document.documentElement).appendChild(el);
   }
@@ -234,7 +263,7 @@
   let lastRaw = null;
   let trackTimer = null;
 
-  api.version = '0.23.2';
+  api.version = '0.24.0';
   api.catalog = catalog;
 
   /* ---------- toast ---------- */
@@ -371,6 +400,9 @@
 
   api.updateRequired = false;
   api.latestVersion = null;
+  let lastCheckError = null;
+  let lastAttemptAt = 0;
+  let internalAction = false;
 
   // Honour the last successful check immediately, before any plugin starts.
   (function bootUpdateState() {
@@ -407,6 +439,20 @@
     }
   }
 
+  // Clicking Spotify's own pause control while the input guard is active would
+  // be swallowed, so mark our internal click as allowed.
+  function pausePlaybackForUpdate() {
+    try {
+      if (!api.player || api.player.isPlaying() !== true) return;
+      internalAction = true;
+      api.player.pause();
+    } catch {
+      /* ignore */
+    } finally {
+      internalAction = false;
+    }
+  }
+
   function lockForUpdate() {
     document.documentElement.classList.add('spicekit-update-required');
     // Drop the live theme so the app visibly returns to plain Spotify.
@@ -421,6 +467,13 @@
     if (shopBtn) shopBtn.style.display = 'none';
     const shop = document.getElementById('spicekit-shop');
     if (shop) shop.classList.remove('open');
+    // Stop whatever is playing and drop focus so Spotify shortcuts cannot fire.
+    try {
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    } catch {
+      /* ignore */
+    }
+    pausePlaybackForUpdate();
     syncFx();
     showUpdateScreen();
   }
@@ -436,20 +489,43 @@
     const el = document.createElement('div');
     el.id = 'spicekit-update';
     el.setAttribute('role', 'alertdialog');
+    el.setAttribute('aria-modal', 'true');
     el.setAttribute('aria-label', 'spicekit update required');
     el.innerHTML = [
       '<div class="sk-up-card">',
       '<span class="sk-up-kicker">Update required</span>',
-      '<h1>spicekit is paused</h1>',
-      '<p>This build is <b class="sk-up-ver">' + api.version + '</b> - latest is <b class="sk-up-ver sk-up-latest">' +
-        (api.latestVersion || 'newer') + '</b>.</p>',
-      '<p>Open PowerShell and run:</p>',
-      '<div class="sk-up-row"><code>spicekit update</code>',
-      '<button type="button" data-up="copy">Copy</button></div>',
-      '<button type="button" class="sk-up-retry" data-up="retry">I updated - check again</button>',
-      '<p class="sk-up-fine">Spotify still plays music. Themes, plugins and the Shop stay off until spicekit is updated. If updating will not work, run <code>spicekit restore</code> to go back to plain Spotify.</p>',
+      '<h1>Update spicekit to unlock Spotify</h1>',
+      '<p class="sk-up-lead">This version of spicekit is out of date, so Spotify has been locked until you update. It only takes a minute.</p>',
+      '<div class="sk-up-vers">',
+      '  <span class="sk-up-pill">Installed <b class="sk-up-ver sk-up-cur"></b></span>',
+      '  <span class="sk-up-arrow">&rarr;</span>',
+      '  <span class="sk-up-pill sk-up-pill-new">Latest <b class="sk-up-ver sk-up-latest"></b></span>',
+      '</div>',
+      '<ol class="sk-up-steps">',
+      '  <li><span class="sk-up-n">1</span><div class="sk-up-step">',
+      '    <b>Open PowerShell</b>',
+      '    <span>Press the <em>Windows key</em> on your keyboard, type <em>PowerShell</em>, then open <em>Windows PowerShell</em>.</span>',
+      '  </div></li>',
+      '  <li><span class="sk-up-n">2</span><div class="sk-up-step">',
+      '    <b>Type this command and press Enter</b>',
+      '    <div class="sk-up-cmd"><code>spicekit update</code>',
+      '    <button type="button" data-up="copy">Copy</button></div>',
+      '    <span>Already have a PowerShell window open? Just type the command in and hit Enter.</span>',
+      '  </div></li>',
+      '  <li><span class="sk-up-n">3</span><div class="sk-up-step">',
+      '    <b>Wait for Spotify to reopen</b>',
+      '    <span>Spotify closes, installs the update and opens again by itself. This screen disappears when the new version is ready.</span>',
+      '  </div></li>',
+      '</ol>',
+      '<div class="sk-up-actions"><button type="button" class="sk-up-retry" data-up="retry">I updated - check again</button></div>',
+      '<p class="sk-up-status" aria-live="polite"></p>',
+      '<p class="sk-up-fine">Your account, music and playlists are untouched. If PowerShell says <code>spicekit</code> is not recognized, close it, open a new PowerShell window and try again. Still stuck? Run <code>spicekit restore</code> to go back to plain Spotify.</p>',
       '</div>',
     ].join('');
+    const cur = el.querySelector('.sk-up-cur');
+    if (cur) cur.textContent = api.version;
+    const latest = el.querySelector('.sk-up-latest');
+    if (latest) latest.textContent = api.latestVersion || 'newer';
     (document.body || document.documentElement).appendChild(el);
     el.addEventListener('click', function (e) {
       const btn = e.target && e.target.closest ? e.target.closest('[data-up]') : null;
@@ -459,11 +535,26 @@
         const ok = copyText('spicekit update');
         api.toast(ok ? 'Copied "spicekit update".' : 'Type: spicekit update');
       } else if (action === 'retry') {
+        const status = el.querySelector('.sk-up-status');
         btn.disabled = true;
         btn.textContent = 'Checking...';
+        if (status) {
+          status.textContent = '';
+          status.className = 'sk-up-status';
+        }
         checkForUpdates(true).then(function (stillRequired) {
           btn.disabled = false;
-          btn.textContent = stillRequired ? 'Still outdated - update first' : 'Up to date - restarting...';
+          btn.textContent = stillRequired ? 'I updated - check again' : 'Up to date - reloading...';
+          if (!status) return;
+          if (stillRequired) {
+            status.textContent = lastCheckError
+              ? 'Could not reach the update server. Check your connection and try again.'
+              : 'Still on the old version. Run "spicekit update" in PowerShell, then try again.';
+            status.className = 'sk-up-status bad';
+          } else {
+            status.textContent = 'Up to date! Reloading Spotify...';
+            status.className = 'sk-up-status ok';
+          }
         });
       }
     });
@@ -473,8 +564,9 @@
     const url = updateSource();
     if (!url) {
       if (manual) api.toast('No update source configured yet.');
-      return false;
+      return api.updateRequired;
     }
+    lastAttemptAt = Date.now();
     try {
       const res = await fetch(url + (url.indexOf('?') >= 0 ? '&' : '?') + 't=' + Date.now(), {
         cache: 'no-store',
@@ -483,6 +575,7 @@
       const data = await res.json();
       const latest = data && typeof data.version === 'string' ? data.version : null;
       if (!latest) throw new Error('no version');
+      lastCheckError = null;
       api.latestVersion = latest;
       api.settings.set('latest', { version: latest, at: Date.now() });
       const required = compareVersions(latest, api.version) > 0;
@@ -496,7 +589,10 @@
         setTimeout(function () {
           location.reload();
         }, 1200);
-        return true;
+        return false;
+      } else if (required) {
+        const slot = document.querySelector('#spicekit-update .sk-up-latest');
+        if (slot) slot.textContent = latest;
       }
       if (manual) {
         api.toast(
@@ -507,6 +603,7 @@
       }
       return required;
     } catch (err) {
+      lastCheckError = err;
       if (manual) api.toast('Could not check for updates. Are you online?');
       return api.updateRequired;
     }
@@ -516,6 +613,45 @@
   api.checkForUpdates = function () {
     return checkForUpdates(true);
   };
+
+  // While locked, swallow keyboard and pointer input aimed at Spotify so the
+  // warning cannot be dismissed or bypassed. Only the update card is usable.
+  function guardKey(e) {
+    if (!api.updateRequired) return;
+    const t = e.target;
+    const btn = t && t.closest ? t.closest('#spicekit-update [data-up]') : null;
+    e.stopImmediatePropagation();
+    if (e.type === 'keydown' && btn && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault();
+      btn.click();
+      return;
+    }
+    e.preventDefault();
+  }
+  ['keydown', 'keyup', 'keypress'].forEach(function (type) {
+    window.addEventListener(type, guardKey, true);
+  });
+
+  function guardPointer(e) {
+    if (!api.updateRequired || internalAction) return;
+    const t = e.target;
+    if (t && t.closest && t.closest('#spicekit-update')) return;
+    e.stopImmediatePropagation();
+    e.preventDefault();
+  }
+  [
+    'click',
+    'mousedown',
+    'mouseup',
+    'pointerdown',
+    'pointerup',
+    'touchstart',
+    'touchend',
+    'wheel',
+    'contextmenu',
+  ].forEach(function (type) {
+    window.addEventListener(type, guardPointer, true);
+  });
 
   /* ---------- motion (theme animations) ---------- */
   // Theme motion is part of the look, so it defaults on even on systems that
@@ -763,6 +899,7 @@
   /* ---------- now playing deck + winter snow ---------- */
   // Themes opt in with custom properties:
   //   --spicekit-deck: 1     transport buttons under the big cover
+  //   --spicekit-wave: 1     red waveform across the bottom player bar
   //   --spicekit-snow: 1|2   snowfall over the whole UI (2 = heavy)
   //   --spicekit-stars: 1    slow falling stars over the whole UI
   //   --spicekit-leaves: 1   falling leaves (colour from --spicekit-leaf)
@@ -772,6 +909,25 @@
   let fxDeckEl = null;
   let fxPlayerEl = null;
   let fxPlaying = null;
+  let fxWaveEl = null;
+  let fxWavePop = null;
+  let fxWaveRaf = null;
+  let fxWaveCtx = null;
+  let fxWaveBurst = 0;
+  let fxWaveLastFrame = 0;
+  let fxWaveSampleAt = 0;
+  let fxWaveVolume = null;
+  let fxWavePlaying = false;
+  let fxWaveWatch = false;
+  let fxWaveHideTimer = null;
+  let fxWavePeaks = [[], []];
+  let fxWaveRO = null;
+  let fxWaveTimer = null;
+  let fxWaveDirty = true;
+  let fxWaveMotionQuery = null;
+  let fxWaveOnResize = null;
+  let fxWaveOnVisibility = null;
+  let fxWaveOnMotion = null;
 
   function fxNumber(name) {
     try {
@@ -1133,7 +1289,16 @@
     // The artwork spins, so its own bounding box grows while it turns. Measure
     // the slot instead, which stays square.
     const rect = slot ? slot.getBoundingClientRect() : null;
-    if (!cover || !slot || !rect || rect.width < 80) {
+    // Closing the Now Playing view slides its panel off to the right instead of
+    // unmounting it, so the artwork keeps a non-zero box. If that panel is
+    // mostly offscreen, treat the deck as gone: otherwise "deck on" hides the
+    // real bottom bar and the player is left without any transport controls.
+    const root = slot ? slot.closest('[data-npv-root="true"]') : null;
+    const panel = root ? root.getBoundingClientRect() : null;
+    const onScreen = panel
+      ? Math.min(panel.right, window.innerWidth) - Math.max(panel.left, 0)
+      : 0;
+    if (!cover || !slot || !rect || rect.width < 80 || !panel || onScreen < panel.width * 0.6) {
       hideFxUI();
       return;
     }
@@ -1198,6 +1363,776 @@
 
     // The panel carries the progress bar, volume and the bar's icons now.
     refreshPlayer(rect.width);
+  }
+
+  /* ---------- player-bar wave (themes opt in with --spicekit-wave: 1) ---------- */
+  // Decorative illuminated bar clusters drawn on a pointer-transparent canvas.
+  // These bars are purely decorative: they do NOT measure audio or spectrum.
+  // Their peak envelope is fixed/strong while paused and only wobbles gently
+  // while a track is playing. Positions come from measuring the live player
+  // layout so the bars always stay inside the free gaps around the controls.
+  function waveHost() {
+    return q('[data-testid="now-playing-bar"]');
+  }
+
+  function waveReducedMotion() {
+    try {
+      return !!(fxWaveMotionQuery && fxWaveMotionQuery.matches);
+    } catch {
+      return false;
+    }
+  }
+
+  function waveShouldAnimate() {
+    return fxWavePlaying && api.motionEnabled() && !waveReducedMotion() && !document.hidden;
+  }
+
+  function stopWaveAnimation() {
+    if (fxWaveRaf) cancelAnimationFrame(fxWaveRaf);
+    fxWaveRaf = null;
+    fxWaveLastFrame = 0;
+  }
+
+  function stopWave() {
+    stopWaveAnimation();
+    if (fxWaveTimer) clearInterval(fxWaveTimer);
+    fxWaveTimer = null;
+    if (fxWaveRO) {
+      try { fxWaveRO.disconnect(); } catch {}
+    }
+    fxWaveRO = null;
+    if (fxWaveOnResize) {
+      window.removeEventListener('resize', fxWaveOnResize);
+      fxWaveOnResize = null;
+    }
+    if (fxWaveOnVisibility) {
+      document.removeEventListener('visibilitychange', fxWaveOnVisibility);
+      fxWaveOnVisibility = null;
+    }
+    if (fxWaveMotionQuery && fxWaveOnMotion) {
+      try { fxWaveMotionQuery.removeEventListener('change', fxWaveOnMotion); } catch {}
+    }
+    fxWaveOnMotion = null;
+    if (fxWaveEl) fxWaveEl.remove();
+    if (fxWavePop) fxWavePop.remove();
+    fxWaveEl = null;
+    fxWavePop = null;
+    fxWaveCtx = null;
+    fxWaveVolume = null;
+    fxWavePlaying = false;
+    fxWaveBurst = 0;
+    fxWaveDirty = true;
+    clearTimeout(fxWaveHideTimer);
+    const host = waveHost();
+    if (host) host.classList.remove('spicekit-wave-flash');
+  }
+
+  function waveRequestDraw() {
+    fxWaveDirty = true;
+    // When paused / reduced-motion there is no animation loop: repaint one
+    // static frame now so resize and layout changes stay crisp.
+    if (fxWaveEl && !fxWaveRaf && !document.hidden) drawWave(performance.now(), false);
+  }
+
+  function waveTick() {
+    if (!fxWaveEl) return;
+    const now = performance.now();
+    const raw = api.player.getVolume();
+    if (raw !== null && Number.isFinite(raw)) {
+      const v = Math.max(0, Math.min(1, raw));
+      const prev = fxWaveVolume;
+      fxWaveVolume = v;
+      if (prev !== null && Math.abs(v - prev) > 0.003) {
+        fxWaveBurst = Math.min(1, 0.45 + Math.abs(v - prev) * 3);
+        fxWaveDirty = true;
+        if (fxWavePop) {
+          const pct = Math.round(v * 100);
+          fxWavePop.innerHTML =
+            '<span class="sk-volpop-k">Volume</span><b class="sk-volpop-v">' + pct + '%</b>' +
+            '<i class="sk-volpop-meter"><em style="width:' + pct + '%"></em></i>';
+          fxWavePop.classList.add('is-on');
+          clearTimeout(fxWaveHideTimer);
+          fxWaveHideTimer = setTimeout(function () {
+            if (fxWavePop) fxWavePop.classList.remove('is-on');
+          }, 1100);
+        }
+      }
+    }
+    const playing = api.player.isPlaying() === true;
+    if (playing !== fxWavePlaying) {
+      fxWavePlaying = playing;
+      fxWaveDirty = true;
+      fxWaveBurst = Math.max(fxWaveBurst, playing ? 0.3 : 0);
+    }
+    if (document.hidden) {
+      if (fxWaveRaf) stopWaveAnimation();
+      fxWaveDirty = true;
+      return;
+    }
+    if (waveShouldAnimate()) {
+      if (!fxWaveRaf) {
+        fxWaveLastFrame = 0;
+        fxWaveRaf = requestAnimationFrame(waveAnimateFrame);
+      }
+    } else {
+      if (fxWaveRaf) stopWaveAnimation();
+      if (fxWaveDirty) drawWave(now, false);
+    }
+  }
+
+  function waveAnimateFrame(now) {
+    if (!fxWaveEl || !fxWaveCtx) {
+      fxWaveRaf = null;
+      return;
+    }
+    if (!fxWaveEl.isConnected) {
+      stopWave();
+      return;
+    }
+    if (!waveShouldAnimate()) {
+      fxWaveRaf = null;
+      fxWaveLastFrame = 0;
+      drawWave(now, false);
+      return;
+    }
+    fxWaveRaf = requestAnimationFrame(waveAnimateFrame);
+    if (now - fxWaveLastFrame < 26) return; // gentle ~30fps cap
+    drawWave(now, true);
+  }
+
+  function syncWave(on) {
+    if (!on) {
+      if (fxWaveEl || fxWaveRaf || fxWaveTimer) stopWave();
+      return;
+    }
+    const host = waveHost();
+    if (!host || host.getBoundingClientRect().height < 24) {
+      if (fxWaveEl || fxWaveRaf || fxWaveTimer) stopWave();
+      return;
+    }
+    if (!fxWaveEl || !fxWaveEl.parentElement) {
+      const canvas = document.createElement('canvas');
+      canvas.id = 'spicekit-wave';
+      canvas.setAttribute('aria-hidden', 'true');
+      host.prepend(canvas);
+      fxWaveEl = canvas;
+      fxWaveCtx = canvas.getContext('2d');
+    } else if (fxWaveEl.parentElement !== host) {
+      host.prepend(fxWaveEl);
+    }
+    fxWaveEl.style.display = 'block';
+    if (!fxWavePop || fxWavePop.parentElement !== host) {
+      const pop = document.createElement('div');
+      pop.id = 'spicekit-volpop';
+      pop.setAttribute('aria-hidden', 'true');
+      host.append(pop);
+      fxWavePop = pop;
+    }
+    if (!fxWaveWatch) {
+      fxWaveWatch = true;
+      api.onTrackChange(function () {
+        fxWaveBurst = 1;
+        fxWaveDirty = true;
+        const bar = waveHost();
+        if (!bar) return;
+        bar.classList.remove('spicekit-wave-flash');
+        void bar.offsetWidth;
+        bar.classList.add('spicekit-wave-flash');
+        if (fxWaveEl && !fxWaveRaf && !document.hidden) drawWave(performance.now(), false);
+      });
+    }
+    if (!fxWaveTimer) fxWaveTimer = setInterval(waveTick, 160);
+    if (!fxWaveRO && typeof ResizeObserver !== 'undefined') {
+      fxWaveRO = new ResizeObserver(waveRequestDraw);
+      fxWaveRO.observe(host);
+      [
+        '[data-testid="now-playing-widget-v2"]',
+        '[data-testid="player-controls"]',
+        '[data-testid="volume-bar"]',
+      ].forEach(function (sel) {
+        const el = host.querySelector(sel);
+        if (el) fxWaveRO.observe(el);
+      });
+    }
+    if (!fxWaveOnResize) {
+      fxWaveOnResize = waveRequestDraw;
+      window.addEventListener('resize', fxWaveOnResize);
+    }
+    if (!fxWaveOnVisibility) {
+      fxWaveOnVisibility = function () {
+        if (!fxWaveEl) return;
+        if (document.hidden) {
+          stopWaveAnimation();
+          return;
+        }
+        fxWaveDirty = true;
+        waveTick();
+        if (waveShouldAnimate() && !fxWaveRaf) {
+          fxWaveLastFrame = 0;
+          fxWaveRaf = requestAnimationFrame(waveAnimateFrame);
+        }
+      };
+      document.addEventListener('visibilitychange', fxWaveOnVisibility);
+    }
+    if (!fxWaveMotionQuery) {
+      try { fxWaveMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)'); } catch { fxWaveMotionQuery = null; }
+    }
+    if (fxWaveMotionQuery && !fxWaveOnMotion) {
+      fxWaveOnMotion = function () {
+        if (!fxWaveEl) return;
+        if (!waveShouldAnimate()) {
+          stopWaveAnimation();
+          fxWaveDirty = true;
+          if (!document.hidden) drawWave(performance.now(), false);
+        } else {
+          fxWaveDirty = true;
+          waveTick();
+        }
+      };
+      try { fxWaveMotionQuery.addEventListener('change', fxWaveOnMotion); } catch {}
+    }
+    // Sample once and paint a frame straight away so the bar never looks empty
+    // while the window is still starting (rAF can be paused until on-screen).
+    waveTick();
+    if (!fxWaveRaf) drawWave(performance.now(), false);
+  }
+
+  function waveGauss(p, c, w) {
+    const d = (p - c) / w;
+    return Math.exp(-0.5 * d * d);
+  }
+
+  // Asymmetric bell: wl left of the centre, wr right of it.
+  function waveGaussA(p, c, wl, wr) {
+    const d = (p - c) / (p < c ? wl : wr);
+    return Math.exp(-0.5 * d * d);
+  }
+
+  function waveSmooth(x) {
+    x = Math.max(0, Math.min(1, x));
+    return x * x * (3 - 2 * x);
+  }
+
+  function waveTaper(p) {
+    return waveSmooth(p / 0.055) * waveSmooth((1 - p) / 0.075);
+  }
+
+  function waveHash(n) {
+    const v = Math.sin(n * 12.9898 + 78.233) * 43758.5453;
+    return v - Math.floor(v);
+  }
+
+  // Decorative peak envelopes modelled after the reference layout:
+  // left cluster  = low pink hill, tall main peak with a right shoulder,
+  //                 saddle, then a smaller silver hill;
+  // right cluster = long low lead-in, rising run, sharp main peak, bright
+  //                 shoulder and a tapering silver tail;
+  // mini echo     = small lead-in hills with two little peaks over the volume slider.
+  function waveEnvLeft(p) {
+    const e =
+      0.26 * waveGaussA(p, 0.152, 0.062, 0.06) +
+      0.22 * waveGaussA(p, 0.275, 0.055, 0.055) +
+      0.98 * waveGaussA(p, 0.497, 0.07, 0.045) +
+      0.36 * waveGaussA(p, 0.63, 0.05, 0.05) +
+      0.6 * waveGaussA(p, 0.845, 0.045, 0.07);
+    return Math.min(1, e) * waveTaper(p);
+  }
+
+  function waveEnvRight(p) {
+    const e =
+      0.13 * waveGaussA(p, 0.15, 0.075, 0.06) +
+      0.16 * waveGaussA(p, 0.3, 0.06, 0.05) +
+      0.34 * waveGaussA(p, 0.44, 0.06, 0.04) +
+      0.22 * waveGaussA(p, 0.53, 0.025, 0.025) +
+      1.0 * waveGaussA(p, 0.55, 0.028, 0.024) +
+      0.5 * waveGaussA(p, 0.625, 0.028, 0.034) +
+      0.24 * waveGaussA(p, 0.75, 0.06, 0.06) +
+      0.12 * waveGaussA(p, 0.88, 0.06, 0.07);
+    return Math.min(1, e) * waveTaper(p);
+  }
+
+  function waveEnvMini(p) {
+    const e =
+      0.16 * waveGaussA(p, 0.11, 0.08, 0.07) +
+      0.22 * waveGaussA(p, 0.28, 0.06, 0.05) +
+      0.2 * waveGaussA(p, 0.41, 0.04, 0.035) +
+      0.34 * waveGaussA(p, 0.51, 0.03, 0.025) +
+      1.0 * waveGaussA(p, 0.655, 0.08, 0.07) +
+      0.36 * waveGaussA(p, 0.80, 0.05, 0.055) +
+      0.15 * waveGaussA(p, 0.93, 0.05, 0.05);
+    return Math.min(1, e) * waveTaper(p);
+  }
+
+  function waveRoundedBar(ctx, x, top, width, height, r) {
+    const rad = Math.min(r, width / 2, height / 2);
+    ctx.beginPath();
+    ctx.moveTo(x, top + height);
+    ctx.lineTo(x, top + rad);
+    ctx.quadraticCurveTo(x, top, x + rad, top);
+    ctx.lineTo(x + width - rad, top);
+    ctx.quadraticCurveTo(x + width, top, x + width, top + rad);
+    ctx.lineTo(x + width, top + height);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  function drawWave(now, animate) {
+    if (!fxWaveEl || !fxWaveCtx) return;
+    const canvas = fxWaveEl;
+    const ctx = fxWaveCtx;
+    if (!canvas.isConnected) {
+      stopWave();
+      return;
+    }
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    if (!w || !h) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const pw = Math.round(w * dpr);
+    const ph = Math.round(h * dpr);
+    if (canvas.width !== pw || canvas.height !== ph) {
+      canvas.width = pw;
+      canvas.height = ph;
+    }
+    fxWaveDirty = false;
+    const live = animate === true && waveShouldAnimate();
+    const elapsed = live && fxWaveLastFrame ? Math.min(120, Math.max(0, now - fxWaveLastFrame)) : 33;
+    if (live) fxWaveLastFrame = now;
+    fxWaveBurst = live ? Math.max(0, fxWaveBurst - elapsed / 900) : 0;
+    const burst = fxWaveBurst;
+    const t = live ? now / 1000 : 0;
+    const volume = fxWaveVolume === null ? 0.5 : fxWaveVolume;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    ctx.shadowBlur = 0;
+
+    const host = waveHost();
+    if (!host) return;
+    const barRect = host.getBoundingClientRect();
+    const baseY = Math.round(h * 0.605);
+
+    function visibleRect(el) {
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      if (r.width < 1 || r.height < 1) return null;
+      const cs = getComputedStyle(el);
+      if (cs.display === 'none' || cs.visibility === 'hidden') return null;
+      return r;
+    }
+
+    // Obstacles below the baseline (timestamps, scrubber track). Reflections
+    // are trimmed where they cross these boxes, so the bars never paint over
+    // text, focus rings, handles or controls.
+    const belowObstacles = [];
+    ['[data-testid="playback-position"]', '[data-testid="playback-duration"]', '[data-testid="progress-bar"]'].forEach(function (sel) {
+      const el = host.querySelector(sel);
+      const r = visibleRect(el);
+      if (!r) return;
+      belowObstacles.push({
+        l: r.left - barRect.left,
+        r: r.right - barRect.left,
+        t: r.top - barRect.top,
+      });
+    });
+
+    function reflectionHeight(x, barWidth, height, maxDepth) {
+      let depth = Math.min(maxDepth, 0.8 + height * 0.24);
+      for (let oi = 0; oi < belowObstacles.length; oi++) {
+        const o = belowObstacles[oi];
+        if (x + barWidth > o.l - 2 && x < o.r + 2) {
+          depth = Math.min(depth, Math.max(0, o.t - baseY - 2));
+        }
+      }
+      return Math.max(0, depth);
+    }
+
+    function paintCluster(o) {
+      const width = o.x1 - o.x0;
+      // Never let the requested peak poke above the top margin of the bar.
+      const effH = Math.min(o.maxH, o.baseY - 6);
+      if (width < o.minWidth || effH < 4) return;
+      const pitch = o.pitch;
+      const barW = o.barW;
+      const count = Math.max(5, Math.floor(width / pitch));
+      const step = width / count;
+      const total = step * count;
+      const xStart = o.x0 + (width - total) / 2;
+      const heights = new Array(count);
+      const envs = new Array(count);
+      const heats = new Array(count);
+      const scale = o.mini
+        ? 0.72 + 0.28 * volume
+        : 0.92 + 0.08 * volume;
+      const breath = 0.95 + (live ? 0.05 * Math.sin(t * 1.7 + o.seed * 1.9) : 0.02) + burst * 0.1;
+      for (let i = 0; i < count; i++) {
+        const p = count > 1 ? i / (count - 1) : 0.5;
+        const env = o.env(p);
+        const hsh = waveHash(i * 1.37 + o.seed * 3.1);
+        let vary = 0.78 + 0.22 * hsh;
+        if (hsh > 0.9) vary *= 1.05;
+        if (live) {
+          const speed = 2.8 + (i % 5) * 0.42 + o.seed * 0.15;
+          const wob = 0.5 + 0.5 * Math.sin(t * speed + i * 0.71 + o.seed * 2.3 + Math.sin(t * 0.9 + i * 0.19));
+          vary *= 0.87 + 0.13 * wob;
+        }
+        envs[i] = env;
+        heats[i] = Math.max(0, Math.min(1, (o.heat ? o.heat(p) : 0.25) + (hsh - 0.5) * 0.3));
+        let hgt = (o.mini ? 5 : 2) + env * effH * vary * scale * breath;
+        if (env < 0.015) hgt = o.mini ? 4 : 1.2;
+        heights[i] = Math.max(o.mini ? 4 : 1.2, Math.min(effH + (o.mini ? 5 : 1), hgt));
+      }
+
+      const xPeak = o.x0 + width * o.peakX;
+      const glow = 0.78 + 0.22 * volume + burst * 0.2;
+
+      // 1) Soft red floor bloom under the cluster (strongest below the peak).
+      ctx.save();
+      ctx.translate(xPeak, o.baseY + 1);
+      ctx.scale(1, 0.3);
+      const bloomR = Math.max(effH * 2.05, width * 0.46);
+      const bloom = ctx.createRadialGradient(0, 0, 0, 0, 0, bloomR);
+      bloom.addColorStop(0, 'rgba(255, 24, 46, ' + (o.mini ? 0.22 : 0.56) * glow + ')');
+      bloom.addColorStop(0.45, 'rgba(255, 20, 44, ' + (o.mini ? 0.1 : 0.26) * glow + ')');
+      bloom.addColorStop(1, 'rgba(255, 24, 53, 0)');
+      ctx.fillStyle = bloom;
+      ctx.beginPath();
+      ctx.arc(0, 0, bloomR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // 1b) Slanted crimson light beam trailing off the right cluster, like a
+      //     reflected stage light skimming off the floor of the player bar.
+      if (!o.mini && o.flare) {
+        const bx0 = o.x0 + width * 0.83;
+        const bx1 = Math.min(w - 4, bx0 + 176);
+        const len = bx1 - bx0;
+        if (len > 40) {
+          ctx.save();
+          ctx.translate(bx0, o.baseY + 1);
+          ctx.rotate(0.1);
+          const beam = ctx.createLinearGradient(0, 0, len, 0);
+          beam.addColorStop(0, 'rgba(255, 28, 48, 0)');
+          beam.addColorStop(0.16, 'rgba(255, 30, 50, ' + (0.42 * glow) + ')');
+          beam.addColorStop(0.5, 'rgba(255, 40, 58, ' + (0.28 * glow) + ')');
+          beam.addColorStop(0.82, 'rgba(228, 18, 36, ' + (0.15 * glow) + ')');
+          beam.addColorStop(1, 'rgba(200, 12, 28, 0)');
+          ctx.fillStyle = beam;
+          ctx.shadowColor = 'rgba(255, 24, 53, 0.55)';
+          ctx.shadowBlur = 6;
+          ctx.fillRect(0, -3.5, len, 7);
+          ctx.shadowBlur = 3;
+          const ray = ctx.createLinearGradient(0, 0, len, 0);
+          ray.addColorStop(0, 'rgba(255, 48, 64, 0)');
+          ray.addColorStop(0.22, 'rgba(255, 84, 96, ' + (0.82 * glow) + ')');
+          ray.addColorStop(0.72, 'rgba(255, 44, 62, ' + (0.5 * glow) + ')');
+          ray.addColorStop(1, 'rgba(220, 16, 34, 0)');
+          ctx.fillStyle = ray;
+          ctx.globalAlpha = 0.92;
+          ctx.fillRect(6, -8, len - 20, 1.8);
+          ctx.fillRect(0, 4, len - 14, 1.6);
+          ctx.globalAlpha = 0.66;
+          ctx.rotate(-0.075);
+          const ray2 = ctx.createLinearGradient(0, 0, len, 0);
+          ray2.addColorStop(0, 'rgba(255, 60, 74, 0)');
+          ray2.addColorStop(0.3, 'rgba(255, 78, 92, ' + (0.6 * glow) + ')');
+          ray2.addColorStop(1, 'rgba(220, 16, 34, 0)');
+          ctx.fillStyle = ray2;
+          ctx.fillRect(12, 1, len - 34, 1.4);
+          const flareX = len * 0.58;
+          const flare = ctx.createRadialGradient(flareX, 1, 0, flareX, 1, 13);
+          flare.addColorStop(0, 'rgba(255, 140, 146, ' + (0.8 * glow) + ')');
+          flare.addColorStop(0.4, 'rgba(255, 40, 60, ' + (0.38 * glow) + ')');
+          flare.addColorStop(1, 'rgba(255, 24, 53, 0)');
+          ctx.fillStyle = flare;
+          ctx.fillRect(flareX - 13, -12, 26, 26);
+          ctx.restore();
+          ctx.globalAlpha = 1;
+        }
+      }
+
+      // 2) Fading mirrored reflections below the floor line.
+      const reflMax = o.mini ? 6 : 20;
+      const reflGradRed = ctx.createLinearGradient(0, o.baseY + 1, 0, o.baseY + 1 + reflMax);
+      reflGradRed.addColorStop(0, 'rgba(255, 116, 120, 0.72)');
+      reflGradRed.addColorStop(0.32, 'rgba(226, 64, 74, 0.48)');
+      reflGradRed.addColorStop(0.68, 'rgba(176, 34, 46, 0.22)');
+      reflGradRed.addColorStop(1, 'rgba(255, 24, 53, 0)');
+      ctx.save();
+      for (let i = 0; i < count; i++) {
+        const env = envs[i];
+        if (env < 0.04) continue;
+        const x = xStart + i * step + (step - barW) / 2;
+        let depth = Math.min(reflMax, (o.mini ? 2.5 : 4) + heights[i] * (o.mini ? 0.12 : 0.38));
+        let limit = depth;
+        for (let oi = 0; oi < belowObstacles.length; oi++) {
+          const ob = belowObstacles[oi];
+          if (x + barW > ob.l - 2 && x < ob.r + 2) {
+            limit = Math.min(limit, Math.max(0, ob.t - o.baseY - 2));
+          }
+        }
+        if (limit < 0.6) continue;
+        ctx.fillStyle = reflGradRed;
+        ctx.globalAlpha = Math.min(1, 0.2 + env * 0.95);
+        ctx.fillRect(x, o.baseY + 1, barW, limit);
+      }
+      ctx.restore();
+      ctx.globalAlpha = 1;
+
+      // 3) Red bloom bars behind the crisp bars.
+      const halo = ctx.createLinearGradient(0, o.baseY - effH - 2, 0, o.baseY);
+      halo.addColorStop(0, 'rgba(255, 96, 110, 0.6)');
+      halo.addColorStop(0.5, 'rgba(255, 34, 60, 0.52)');
+      halo.addColorStop(1, 'rgba(220, 18, 42, 0.34)');
+      ctx.save();
+      ctx.fillStyle = halo;
+      ctx.shadowColor = 'rgba(255, 24, 53, 0.95)';
+      ctx.shadowBlur = (o.mini ? 5 : 11) + burst * 6;
+      for (let i = 0; i < count; i++) {
+        const env = envs[i];
+        if (env < 0.02) continue;
+        const x = xStart + i * step + (step - barW) / 2;
+        ctx.globalAlpha = Math.min(1, 0.16 + env * 0.64) * (heats[i] > 0.5 ? 0.6 : 1);
+        waveRoundedBar(ctx, x - 0.5, o.baseY - heights[i], barW + 1, heights[i], (barW + 1) / 2);
+      }
+      ctx.restore();
+      ctx.globalAlpha = 1;
+
+      // 4) Main bars. Each bar gets its own vertical gradient keyed to its own
+      //    height: saturated red at the tip, warming to a pale white-hot base.
+      //    "Silver" bars use a neutral grey-white ramp for the lead-in hills.
+      const gradCache = new Map();
+      function barPaint(kind, hgt) {
+        const key = kind + ':' + Math.round(hgt * 2);
+        let g = gradCache.get(key);
+        if (g) return g;
+        const top = o.baseY - hgt;
+        g = ctx.createLinearGradient(0, top, 0, o.baseY);
+        if (kind === 'silver') {
+          g.addColorStop(0, 'rgba(188, 182, 188, 0.95)');
+          g.addColorStop(0.34, 'rgba(216, 210, 216, 0.95)');
+          g.addColorStop(0.7, 'rgba(240, 235, 240, 0.97)');
+          g.addColorStop(1, 'rgba(254, 251, 253, 0.98)');
+        } else if (kind === 'silverDim') {
+          g.addColorStop(0, 'rgba(116, 112, 117, 0.92)');
+          g.addColorStop(0.38, 'rgba(166, 160, 166, 0.92)');
+          g.addColorStop(0.74, 'rgba(208, 202, 208, 0.95)');
+          g.addColorStop(1, 'rgba(240, 235, 239, 0.96)');
+        } else if (kind === 'mini') {
+          g.addColorStop(0, 'rgba(204, 38, 54, 0.98)');
+          g.addColorStop(0.34, 'rgba(222, 52, 66, 0.98)');
+          g.addColorStop(0.68, 'rgba(238, 80, 92, 0.97)');
+          g.addColorStop(1, 'rgba(255, 146, 152, 0.97)');
+        } else {
+          g.addColorStop(0, 'rgba(224, 54, 72, 0.98)');
+          g.addColorStop(0.34, 'rgba(240, 78, 94, 0.98)');
+          g.addColorStop(0.68, 'rgba(238, 86, 102, 0.97)');
+          g.addColorStop(0.88, 'rgba(250, 150, 158, 0.98)');
+          g.addColorStop(1, 'rgba(255, 202, 206, 0.98)');
+        }
+        gradCache.set(key, g);
+        return g;
+      }
+      ctx.save();
+      for (let i = 0; i < count; i++) {
+        const env = envs[i];
+        const hgt = heights[i];
+        const x = xStart + i * step + (step - barW) / 2;
+        const fade = Math.min(1, env * 3.4);
+        const kind = heats[i] > 0.56 ? 'silver' : (heats[i] > 0.5 ? 'silverDim' : (o.mini ? 'mini' : 'red'));
+        ctx.fillStyle = barPaint(kind, hgt);
+        ctx.globalAlpha = 0.45 + 0.55 * fade;
+        waveRoundedBar(ctx, x, o.baseY - hgt, barW, hgt, barW / 2);
+      }
+      ctx.restore();
+      ctx.globalAlpha = 1;
+
+      // 5) Tiny white-hot glint at the base of the tall red bars.
+      ctx.save();
+      ctx.fillStyle = 'rgba(255, 250, 250, 0.9)';
+      for (let i = 0; i < count; i++) {
+        const env = envs[i];
+        const hgt = heights[i];
+        if (heats[i] > 0.5 || env < 0.42 || hgt < effH * 0.42) continue;
+        const x = xStart + i * step + (step - barW) / 2;
+        const capH = Math.min(o.mini ? 2 : 4.5, hgt * 0.2);
+        ctx.globalAlpha = Math.min(1, (env - 0.32) * 1.2);
+        waveRoundedBar(ctx, x + 0.2, o.baseY - capH, Math.max(1, barW - 0.4), capH, barW / 2);
+      }
+      ctx.restore();
+      ctx.globalAlpha = 1;
+
+      // 6) Faint glowing floor line that fades at both cluster ends.
+      if (!o.mini) {
+        const line = ctx.createLinearGradient(o.x0, 0, o.x1, 0);
+        line.addColorStop(0, 'rgba(255, 40, 64, 0)');
+        line.addColorStop(0.5, 'rgba(255, 70, 88, ' + (0.2 * glow) + ')');
+        line.addColorStop(1, 'rgba(255, 40, 64, 0)');
+        ctx.save();
+        ctx.shadowColor = 'rgba(255, 24, 53, 0.7)';
+        ctx.shadowBlur = 5;
+        ctx.fillStyle = line;
+        ctx.fillRect(o.x0, o.baseY - 0.5, width, 1);
+        ctx.restore();
+      }
+    }
+
+    // ---- measure live free space around the controls ----
+    const local = (r) => r ? { l: r.left - barRect.left, r: r.right - barRect.left, t: r.top - barRect.top } : null;
+    const widget = host.querySelector('[data-testid="now-playing-widget-v2"]');
+    let contentRight = 0;
+    if (widget) {
+      widget.querySelectorAll('[data-testid="cover-art-container"], [data-testid="context-item-link"], [data-testid="now-playing-widget-v2-byline"], button').forEach(function (el) {
+        const r = visibleRect(el);
+        if (r) contentRight = Math.max(contentRight, r.right);
+      });
+      if (!contentRight) {
+        const r = visibleRect(widget);
+        if (r) contentRight = r.left + Math.min(r.width, 200);
+      }
+    }
+
+    let controlsLeft = 0;
+    let controlsRight = 0;
+    const controls = host.querySelector('[data-testid="general-controls"]');
+    if (controls) {
+      controls.querySelectorAll('button').forEach(function (b) {
+        const r = visibleRect(b);
+        if (!r) return;
+        const l = r.left - barRect.left;
+        const rr = r.right - barRect.left;
+        if (!controlsLeft || l < controlsLeft) controlsLeft = l;
+        controlsRight = Math.max(controlsRight, rr);
+      });
+    }
+
+    const volumeBar = host.querySelector('[data-testid="volume-bar"]');
+    const volumeSlider = volumeBar ? visibleRect(volumeBar.querySelector('[data-testid="progress-bar-background"]')) : null;
+    let actionsLeft = Infinity;
+    let rightSection = null;
+    if (volumeBar) {
+      let c = volumeBar;
+      while (c && c.parentElement && c.parentElement.parentElement !== host) c = c.parentElement;
+      if (c && c.parentElement && c.parentElement.parentElement === host) rightSection = c;
+    }
+    if (!rightSection) {
+      const wrap = Array.from(host.children).find(function (el) {
+        return el.tagName === 'DIV' && el.id !== 'spicekit-volpop';
+      });
+      if (wrap) rightSection = wrap.lastElementChild;
+    }
+    if (rightSection) {
+      rightSection.querySelectorAll('button').forEach(function (b) {
+        const r = visibleRect(b);
+        if (!r) return;
+        const l = r.left - barRect.left;
+        // only buttons that live in the right-hand action row (not popovers)
+        if (r.top - barRect.top > h * 0.65) return;
+        if (l < actionsLeft) actionsLeft = l;
+      });
+    }
+
+    // "Silver" vs red styling for individual bars, keyed on horizontal position.
+    // Reference: left cluster is red except the white shoulder right of the main
+    // peak and the muted silver second hill; right cluster is silver only on the
+    // low lead-in, then saturated crimson from the peak through the tail.
+    function waveHeatLeft(p) {
+      const rightShoulder = waveGaussA(p, 0.485, 0.028, 0.038);
+      const secondHill = waveSmooth((p - 0.7) / 0.06);
+      return Math.max(0.14, 0.88 * rightShoulder, 0.52 * secondHill);
+    }
+
+    function waveHeatRight(p) {
+      const lead = 1 - waveSmooth((p - 0.38) / 0.06);
+      return 0.12 + 0.68 * lead;
+    }
+
+    const leftTime = local(visibleRect(host.querySelector('[data-testid="playback-position"]')));
+    const controlsCenter = controlsLeft && controlsRight ? (controlsLeft + controlsRight) / 2 : 0;
+
+    // Left cluster: anchored left of the transport controls, sized like the
+    // reference (~250px) but never touching the track widget or the time readout.
+    let leftEnd = w - 16;
+    if (controlsLeft) leftEnd = Math.min(leftEnd, controlsLeft - 22);
+    if (leftTime) leftEnd = Math.min(leftEnd, leftTime.l - 10);
+    const leftContentEdge = contentRight ? contentRight - barRect.left : 0;
+    const leftWidth = Math.min(236, leftEnd - (leftContentEdge + 24));
+    if (contentRight && leftWidth >= 110) {
+      let lx0 = leftContentEdge + 42;
+      if (controlsCenter) {
+        const wanted = controlsCenter - 460 - 0.497 * leftWidth;
+        if (wanted > lx0) lx0 = Math.min(wanted, leftEnd - leftWidth);
+      }
+      paintCluster({
+        x0: lx0,
+        x1: Math.min(leftEnd, lx0 + leftWidth),
+        baseY: baseY,
+        maxH: Math.min(51, Math.max(28, h * 0.54)),
+        env: waveEnvLeft,
+        heat: waveHeatLeft,
+        seed: 1,
+        pitch: 5.1,
+        barW: 2.15,
+        peakX: 0.497,
+        minWidth: 110,
+        mini: false,
+      });
+    }
+
+    // Right cluster: a compact hill just right of the transport, matching the
+    // reference envelope (faint lead-in, sharp peak, bright shoulder, short tail).
+    if (controlsRight) {
+      let rx0 = controlsRight + 158;
+      let rx1 = isFinite(actionsLeft) ? actionsLeft - 50 : w - 16;
+      rx1 = Math.min(rx1, rx0 + 240);
+      if (rx1 - rx0 < 150) {
+        rx0 = controlsRight + 70;
+        rx1 = Math.min(isFinite(actionsLeft) ? actionsLeft - 28 : w - 16, rx0 + 260);
+      }
+      if (rx1 - rx0 >= 140) {
+        paintCluster({
+          x0: rx0,
+          x1: rx1,
+          baseY: baseY,
+          maxH: Math.min(56, Math.max(30, h * 0.6)),
+          env: waveEnvRight,
+          heat: waveHeatRight,
+          seed: 2,
+          pitch: 5.1,
+          barW: 2.15,
+          peakX: 0.53,
+          minWidth: 140,
+          mini: false,
+          flare: true,
+        });
+      }
+    }
+
+    // Mini echo just above the volume slider.
+    if (volumeSlider) {
+      const slider = local(volumeSlider);
+      const miniBase = Math.round(slider.t - 2);
+      const miniMax = Math.min(29, Math.max(14, h * 0.305));
+      const miniX0 = slider.l + 2;
+      const miniX1 = Math.min(slider.r - 2, w - 8);
+      if (miniX1 - miniX0 >= 36 && miniBase - miniMax >= 6) {
+        paintCluster({
+          x0: miniX0,
+          x1: miniX1,
+          baseY: miniBase,
+          maxH: miniMax,
+          env: waveEnvMini,
+          heat: function (p) { return p < 0.93 ? 0.2 : 0.86; },
+          seed: 3,
+          pitch: 5.2,
+          barW: 1.8,
+          peakX: 0.66,
+          minWidth: 36,
+          mini: true,
+        });
+      }
+    }
+    ctx.shadowBlur = 0;
+    ctx.globalAlpha = 1;
   }
 
   function syncSnow(level) {
@@ -1273,18 +2208,23 @@
 
   function syncFx() {
     if (api.updateRequired) {
+      if (!document.getElementById('spicekit-update')) showUpdateScreen();
       syncSnow(0);
       syncStars(0);
       syncLeaves(0);
+      syncWave(false);
       const deck = document.getElementById('spicekit-deck');
       if (deck) deck.style.display = 'none';
       document.documentElement.classList.remove('spicekit-deck-on');
+      // Keep playback stopped; media keys must not sneak music through the lock.
+      pausePlaybackForUpdate();
       return;
     }
     const motion = api.motionEnabled();
     syncSnow(motion ? fxNumber('--spicekit-snow') : 0);
     syncStars(motion ? fxNumber('--spicekit-stars') : 0);
     syncLeaves(motion ? fxNumber('--spicekit-leaves') : 0);
+    syncWave(fxNumber('--spicekit-wave') > 0);
     refreshDeck();
   }
   setInterval(syncFx, 500);
@@ -1370,13 +2310,22 @@
   // A cached "newer release" check pauses everything before plugins start.
   if (api.updateRequired) lockForUpdate();
 
-  // Refresh the check shortly after launch and a few times a day.
+  // Refresh the check right after launch, often while left open, and when the
+  // window is brought back to the front so a new release locks old builds fast.
   setTimeout(function () {
     checkForUpdates(false);
-  }, 5000);
+  }, 1200);
   setInterval(function () {
     checkForUpdates(false);
-  }, 3 * 60 * 60 * 1000);
+  }, 15 * 60 * 1000);
+  window.addEventListener('focus', function () {
+    if (api.updateRequired) return;
+    if (Date.now() - lastAttemptAt > 5 * 60 * 1000) checkForUpdates(false);
+  });
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState !== 'visible' || api.updateRequired) return;
+    if (Date.now() - lastAttemptAt > 5 * 60 * 1000) checkForUpdates(false);
+  });
 
   // Spotify renders its shell shortly after load, so give it a beat.
   if (document.readyState === 'complete' || document.readyState === 'interactive') {

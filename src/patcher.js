@@ -288,7 +288,7 @@ function stageInto(outDir, activeTheme, themeFile, extensions) {
   }
 
   const catalog = {
-    version: '0.23.2',
+    version: '0.24.0',
     repo: updateRepo(),
     activeTheme,
     themes: listThemes().map((name) => ({

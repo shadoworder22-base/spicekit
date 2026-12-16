@@ -121,12 +121,18 @@ node bin/spicekit.js apply --force         # patch even if Spotify is running
 they changed, closes Spotify, re-applies with your saved theme, and relaunches.
 Your theme choice, plugin toggles, motion and volume settings are kept.
 
-Released builds enforce this: on launch, spicekit checks the published version
-and, if it is newer, pauses itself. The theme returns to stock, plugins stop,
-the Shop closes, and a card says **Update required** with the exact command.
-Running `spicekit update` installs it and restarts Spotify, which removes the
-card. An install with no GitHub repo (a manual checkout or a zip handed out
-locally) has no version to ask, so it skips the check, and an offline launch
+Released builds enforce this: on launch (and within a few minutes while open),
+spicekit checks the published `package.json`. If it is newer, the theme
+returns to stock, plugins stop, any music pauses and a full-screen red
+**Update required** lock covers Spotify. It shows a three-step tutorial (open
+PowerShell, run `spicekit update`, wait for Spotify to reopen) with a Copy
+button; keyboard shortcuts and player controls are disabled until the update
+is installed. Running `spicekit update` installs the new version and restarts
+Spotify, which removes the lock. The check repeats on launch, when Spotify is
+brought back to the front and every 15 minutes, so a new version published
+while someone is listening locks their old build too. An install with no
+GitHub repo (a manual checkout or a zip handed out locally) has no version to
+ask, so it skips the check, and an offline launch with no cached newer version
 fails open rather than locking you out.
 
 ```bash
@@ -234,7 +240,7 @@ catalog is generated at `apply` time from whatever is in `assets/themes/` and
 
 ## Adding a theme
 
-Bundled themes (37):
+Bundled themes (38):
 
 | Theme | Look |
 | --- | --- |
@@ -275,6 +281,7 @@ Bundled themes (37):
 | `disco` | Mirrorball beams, fast-spinning cover, rounded club panels |
 | `aquarium` | Bubbles rising through blue glass, spinning cover |
 | `zen` | Calm light, floating rounded panels, very slow-spinning cover |
+| `tribal-chief` | Bloodline look: near-black panels, Roman Reigns portrait printed on the Library panel, engraved tribal band, crimson header streaks and a red player wave |
 
 Every theme now has its own layout and motion, not just a different palette.
 The full player — smart shuffle, previous, play-pause, next, repeat, plus seek,
@@ -319,6 +326,82 @@ node bin/spicekit.js apply --theme nord
 Themes override Spotify's CSS custom properties (`--background-base`,
 `--text-base`, `--essential-bright-accent`, …). See `assets/themes/violet.css`.
 
+---
+
+## Tribal Chief (Bloodline)
+
+The **Tribal Chief** theme ships in two interchangeable forms that share the
+same styling:
+
+- **spicekit theme** — `assets/themes/tribal-chief.css` plus the decorative
+  player-wave module in `assets/runtime/inject.js`. Pick it in the in-app Shop,
+  or run `node bin/spicekit.js apply --theme tribal-chief` (then restart
+  Spotify).
+- **Standalone Spicetify theme** — the ready-to-install ZIP
+  `.zip/TribalChief-Spotify-Node18.zip`, with editable source and an Italian
+  README inside (`TribalChief/README.md`).
+
+What the theme changes: off-white text on near-black panels, a printed Roman
+Reigns portrait on the Library panel (with the library rows scrolling over it),
+an engraved tribal band in the main panel, crimson streaks across the top bar,
+a warm near-black player bar, neutral charcoal chips, and a decorative red
+player wave (left and right clusters plus a small echo above the volume slider).
+No screenshot or external artwork is shipped: the portrait, tribal band, smoke
+and streaks are all embedded assets.
+
+**Setup (spicekit path, click by click)**
+
+1. Double-click `install.ps1` or run the one-liner from *Install & use* in
+   PowerShell. Spotify closes, gets patched, and reopens.
+2. Click **Shop** in Spotify's top bar, find **Tribal Chief**, press **Use**.
+3. If anything looks off, close Spotify fully (tray icon → Quit) and reopen it.
+
+**Setup (standalone ZIP, Spicetify path)**
+
+1. Install Spotify Desktop, Spicetify and Node.js 18+ (see
+   `TribalChief/README.md` in the ZIP, in Italian).
+2. Extract the ZIP, open PowerShell in the folder that contains `package.json`
+   (the outer `TribalChief` folder, not the inner one) and run
+   `node install.cjs`.
+3. Restart Spotify. The Italian README covers the manual install and the
+   `theme.js` requirement.
+
+**Rollback**
+
+- spicekit: run `spicekit restore` (or `spicekit uninstall`) to return to stock
+  Spotify, or switch to **default** in the Shop.
+- Standalone: `spicetify restore`, or restore the theme settings saved in
+  `%APPDATA%\spicetify\tribal-chief-config-before.ini` and re-run
+  `spicetify apply`.
+
+**Notes and limits**
+
+- **Language** — the look adapts to Spotify's own UI language. The reference
+  screenshot is Italian; on an English client labels stay English (for example
+  "Your Library", "Create", "What do you want to play?").
+- **Panel widths** — the left Library panel and right Now Playing panel are
+  resizable natively. The theme follows the widths Spotify gives it; drag the
+  panel edge to adjust. No fixed screen coordinates or global scaling are used,
+  and native resizers keep working.
+- **Wave** — the red wave is decorative and does not analyse audio. It shows a
+  static paused frame, animates only while music is playing, pauses in hidden
+  tabs and respects reduced-motion settings. Canvas observers are cleaned up
+  when the player bar is rebuilt.
+- **Content** — playlists, covers, artists and the right-hand panel contents
+  come from your Spotify account; they cannot be made to match the reference.
+- **Verification** — layout and styling were checked on Spotify Desktop at
+  1672×941 and 1720×1040. This is a close recreation, not a pixel-perfect copy.
+- **Editing the theme** — edit `assets/runtime/inject.js` for the wave, then
+  rebuild the standalone copy (Node 18+):
+
+```bash
+# from the unpacked TribalChief folder (outer folder with package.json)
+node build.cjs      # recompiles TribalChief/user.css from style.template.css + assets
+```
+
+Keep `style.template.css` and the live `assets/themes/tribal-chief.css` in
+sync, then re-run the installer and `spicetify apply`.
+
 ## Adding a plugin
 
 Drop a `.js` file into `assets/extensions/`. It runs after `inject.js`, so
@@ -339,7 +422,7 @@ Drop a `.js` file into `assets/extensions/`. It runs after `inject.js`, so
 ## Runtime API (`window.SpiceKit`)
 
 ```js
-SpiceKit.version                 // "0.23.2"
+SpiceKit.version                 // "0.24.0"
 SpiceKit.catalog                 // { activeTheme, themes[], extensions[] }
 
 // lifecycle
@@ -394,12 +477,20 @@ and seek are slider clicks — treat them as best-effort.
   update from overwriting it.
 - **Layout varies by build.** Auto-detects spa/folder/nested-spa. If `apply`
   says no HTML entry point, run `status` and inspect the bundle.
-- **Don't run the installer as Administrator.** Spotify lives in the signed-in
-  user's profile; an elevated window can belong to another Windows user, and the
-  patch (plus `spicekit` on PATH) would land in the wrong profile. The installer
-  detects this and stops before touching anything.
-- **The Store build** is sandboxed; patching may need the client fully closed
-  and can be reverted by the Store. The classic desktop installer is simpler.
+- **Running it as Administrator is fine now.** Spotify lives in the signed-in
+  user's profile, and an elevated window can belong to another Windows account.
+  The installer resolves the profile that actually owns Spotify, installs there,
+  patches that copy, and starts Spotify unelevated (via Explorer). `spicekit
+  status` shows which Windows user was used. A normal, non-elevated window is
+  still the simplest path.
+- **Microsoft Store Spotify works too.** Its UI bundle lives inside the app
+  package (`Program Files\WindowsApps\SpotifyAB.SpotifyMusic_...\Apps`), which
+  is read-only for normal processes. spicekit finds the package with
+  `Get-AppxPackage`, takes ownership of `xpui.spa` when running as
+  Administrator, and launches Spotify through its Store app entry. A Store app
+  update can replace the bundle, so re-run the installer (or
+  `spicekit reinstall` from an Administrator PowerShell) afterwards. The
+  classic download from spotify.com is still the simplest option.
 - **Deep player control** (queue, exact playback state) needs hooks into
   Spotify's internal module system, which changes constantly. v0.3 stays on the
   stable DOM/CSS surface on purpose.
