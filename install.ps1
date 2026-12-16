@@ -77,70 +77,171 @@ try {
   function Test-SpotifyApps($appsDir) {
     if (-not $appsDir) { return $false }
     foreach ($rel in 'xpui.spa', 'xpui\index.html', 'xpui\xpui.spa') {
-      if (Test-Path (Join-Path $appsDir $rel)) { return $true }
+      if (Test-Path -LiteralPath (Join-Path $appsDir $rel)) { return $true }
     }
     return $false
   }
 
-  function Test-SpotifyProfile($homeDir) {
-    if (-not $homeDir) { return $false }
-    if (Test-SpotifyApps (Join-Path $homeDir 'AppData\Roaming\Spotify\Apps')) { return $true }
+  # Every folder that can hold Spotify's UI files for one Windows profile:
+  # classic desktop install, per-user LocalAppData, and the Microsoft Store
+  # package layouts.
+  function Get-SpotifyAppsDirs($homeDir) {
+    if (-not $homeDir) { return @() }
+    $dirs = @()
+    foreach ($rel in 'AppData\Roaming\Spotify\Apps', 'AppData\Local\Spotify\Apps',
+                       'AppData\Roaming\Spotify', 'AppData\Local\Spotify') {
+      $p = Join-Path $homeDir $rel
+      if (Test-Path -LiteralPath $p) { $dirs += $p }
+    }
     $pkgRoot = Join-Path $homeDir 'AppData\Local\Packages'
-    if (Test-Path $pkgRoot) {
-      $hit = Get-ChildItem $pkgRoot -Directory -Filter 'SpotifyAB.SpotifyMusic_*' -ErrorAction SilentlyContinue |
-        Where-Object { Test-SpotifyApps (Join-Path $_.FullName 'LocalState\Spotify\Apps') } |
-        Select-Object -First 1
-      if ($hit) { return $true }
+    if (Test-Path -LiteralPath $pkgRoot) {
+      Get-ChildItem -LiteralPath $pkgRoot -Directory -Force -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -like 'SpotifyAB.SpotifyMusic_*' } | ForEach-Object {
+          foreach ($rel in 'LocalState\Spotify\Apps', 'LocalState\Spotify',
+                             'LocalCache\Roaming\Spotify\Apps', 'LocalCache\Roaming\Spotify') {
+            $p = Join-Path $_.FullName $rel
+            if (Test-Path -LiteralPath $p) { $dirs += $p }
+          }
+        }
     }
-    return $false
+    return @($dirs | Select-Object -Unique)
   }
 
-  $targetHome = $env:USERPROFILE
+  # All Windows profile folders on this PC (registry first, so profiles on
+  # another drive are covered; C:\Users and running Spotify.exe as fallbacks).
+  function Get-ProfileHomes {
+    $candidates = @($env:USERPROFILE)
+    try {
+      Get-ChildItem 'Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList' -ErrorAction Stop |
+        ForEach-Object {
+          $v = (Get-ItemProperty -LiteralPath $_.PSPath -Name ProfileImagePath -ErrorAction SilentlyContinue).ProfileImagePath
+          if ($v) { $candidates += $v }
+        }
+    } catch {}
+    try {
+      Get-ChildItem -LiteralPath (Join-Path $env:SystemDrive 'Users') -Directory -Force -ErrorAction SilentlyContinue |
+        ForEach-Object { $candidates += $_.FullName }
+    } catch {}
+    try {
+      Get-Process Spotify -ErrorAction SilentlyContinue | ForEach-Object {
+        if ($_.Path -and $_.Path -match '^([A-Za-z]:\\Users\\[^\\]+)') { $candidates += $Matches[1] }
+      }
+    } catch {}
+
+    $homes = @()
+    foreach ($c in $candidates) {
+      if (-not $c) { continue }
+      $leaf = Split-Path $c -Leaf
+      if ($c -match '\\(System32|ServiceProfiles)(\\|$)' -or $leaf -match '^(Public|Default|Default User|All Users)$') { continue }
+      if (-not (Test-Path -LiteralPath $c)) { continue }
+      try { $full = (Get-Item -LiteralPath $c -Force).FullName } catch { continue }
+      if ($homes -notcontains $full) { $homes += $full }
+    }
+    return $homes
+  }
+
+  # Returns the Apps folder holding the bundle for a profile, or $null.
+  function Find-SpotifyApps($homeDir) {
+    $dirs = @(Get-SpotifyAppsDirs $homeDir)
+    foreach ($d in $dirs) {
+      if (Test-SpotifyApps $d) { return $d }
+    }
+    # Unknown layout: look a few levels down inside the Spotify folders.
+    foreach ($d in $dirs) {
+      try {
+        $hit = Get-ChildItem -LiteralPath $d -Recurse -Depth 4 -Force -ErrorAction SilentlyContinue |
+          Where-Object { $_.Name -eq 'xpui.spa' -or ($_.Name -eq 'index.html' -and $_.Directory.Name -eq 'xpui') } |
+          Select-Object -First 1
+        if ($hit) {
+          if ($hit.Name -eq 'index.html') { return $hit.Directory.Parent.FullName }
+          return $hit.Directory.FullName
+        }
+      } catch {}
+    }
+    return $null
+  }
+
+  $profiles = @(Get-ProfileHomes)
+  $found = @()
+  foreach ($h in $profiles) {
+    $apps = Find-SpotifyApps $h
+    if ($apps) {
+      $stamp = 0
+      foreach ($probe in (Join-Path $apps 'xpui.spa'), (Join-Path $apps 'xpui\xpui.spa'), (Join-Path $apps 'xpui\index.html')) {
+        try {
+          if (Test-Path -LiteralPath $probe) {
+            $t = (Get-Item -LiteralPath $probe).LastWriteTimeUtc.Ticks
+            if ($t -gt $stamp) { $stamp = $t }
+          }
+        } catch {}
+      }
+      $found += [pscustomobject]@{
+        Home = $h
+        Name = (Split-Path $h -Leaf)
+        Apps = $apps
+        Stamp = $stamp
+      }
+    }
+  }
+
+  $targetHome = ($env:USERPROFILE).TrimEnd('\')
+  $targetApps = $null
   $redirected = $false
   $targetUser = Split-Path $targetHome -Leaf
 
-  if ($elevated -and -not (Test-SpotifyProfile $targetHome)) {
-    $candidates = @()
-    Get-ChildItem (Join-Path $env:SystemDrive 'Users') -Directory -ErrorAction SilentlyContinue | ForEach-Object {
-      if ($_.Name -notmatch '^(Public|Default|Default User|All Users)$' -and (Test-SpotifyProfile $_.FullName)) {
-        $stamp = 0
-        foreach ($probe in 'AppData\Roaming\Spotify\Spotify.exe', 'AppData\Roaming\Spotify\Apps\xpui.spa') {
-          $p = Join-Path $_.FullName $probe
-          if (Test-Path $p) {
-            $t = (Get-Item $p).LastWriteTimeUtc.Ticks
-            if ($t -gt $stamp) { $stamp = $t }
-          }
-        }
-        $candidates += [pscustomobject]@{ Home = $_.FullName; Name = $_.Name; Stamp = $stamp }
-      }
-    }
-    $best = $candidates | Sort-Object Stamp -Descending | Select-Object -First 1
-    if ($best) {
-      $targetHome = $best.Home
-      $targetUser = $best.Name
-      $redirected = $true
-    }
+  $mine = @($found | Where-Object { $_.Home -ieq $targetHome }) | Select-Object -First 1
+  if ($mine) {
+    $targetApps = $mine.Apps
+  } elseif ($elevated -and $found.Count -gt 0) {
+    $best = $found | Sort-Object Stamp -Descending | Select-Object -First 1
+    $targetHome = $best.Home
+    $targetApps = $best.Apps
+    $targetUser = $best.Name
+    $redirected = ($targetHome -ine ($env:USERPROFILE).TrimEnd('\'))
   }
 
-  if (-not (Test-SpotifyProfile $targetHome)) {
-    throw @"
-Spotify was not found in any Windows profile on this PC.
+  if (-not $targetApps) {
+    if ($found.Count -gt 0) {
+      $owner = $found[0].Name
+      throw @"
+Spotify is installed for the Windows user "$owner", not for this window's user.
 
-Open Spotify once (so it finishes installing itself), fully quit it from the
-tray, then run the same command again.
+Log in as "$owner", open a normal PowerShell (not "Run as administrator") and
+run the same command again - or open this PowerShell as Administrator so it can
+reach that profile.
+"@
+    }
+    # Say exactly what was looked at so the next message can be specific.
+    $diag = @()
+    foreach ($h in $profiles) {
+      $name = Split-Path $h -Leaf
+      $dirs = @(Get-SpotifyAppsDirs $h)
+      if ($dirs.Count -gt 0) { $diag += "$name (Spotify folder found, UI files missing)" }
+      else { $diag += "$name (no Spotify folder)" }
+    }
+    $diagText = if ($diag.Count -gt 0) { $diag -join '; ' } else { 'no user profiles readable' }
+    throw @"
+Spotify was not found on this PC. Checked: $diagText.
+
+Install the Spotify desktop app for your normal Windows user (spotify.com/download
+- the Microsoft Store version works too), open it once and log in, fully quit it
+from the tray, then run the same command again.
 "@
   }
 
-  if ($redirected) {
-    Say "this window is elevated - patching the Spotify in $targetUser's profile"
-    $env:SPICEKIT_HOME = $targetHome
-    $env:USERPROFILE  = $targetHome
-    $env:APPDATA      = Join-Path $targetHome 'AppData\Roaming'
-    $env:LOCALAPPDATA = Join-Path $targetHome 'AppData\Local'
-    if (-not $PSBoundParameters.ContainsKey('InstallDir')) {
-      $InstallDir = Join-Path $env:LOCALAPPDATA 'spicekit'
+  if ($targetHome -ine $env:USERPROFILE) {
+    if ($redirected) {
+      Say "this window is elevated - patching the Spotify in $targetUser's profile"
+      $env:USERPROFILE  = $targetHome
+      $env:APPDATA      = Join-Path $targetHome 'AppData\Roaming'
+      $env:LOCALAPPDATA = Join-Path $targetHome 'AppData\Local'
+      if (-not $PSBoundParameters.ContainsKey('InstallDir')) {
+        $InstallDir = Join-Path $env:LOCALAPPDATA 'spicekit'
+      }
     }
   }
+  $env:SPICEKIT_HOME = $targetHome
+  $env:SPICEKIT_APPS_DIR = $targetApps
 
   # --- Node.js ---------------------------------------------------------
   $node = $null

@@ -34,16 +34,42 @@ function windowsUsersRoot() {
 }
 
 function windowsUserHomes() {
-  const root = windowsUsersRoot();
-  let entries = [];
+  const found = new Set();
+  const skipPath = (p) => {
+    const leaf = path.basename(p).toLowerCase();
+    if (SKIP_PROFILES.has(leaf)) return true;
+    return /\\(system32|serviceprofiles)(\\|$)/i.test(p);
+  };
+  const add = (p) => {
+    const full = p && p.trim();
+    if (!full || skipPath(full)) return;
+    try {
+      if (fs.statSync(full).isDirectory()) found.add(full);
+    } catch {
+      /* profile folder gone */
+    }
+  };
+
+  // Registry covers profiles on another drive; C:\Users is the fallback.
   try {
-    entries = fs.readdirSync(root, { withFileTypes: true });
+    const out = execFileSync(
+      'reg',
+      ['query', 'HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\ProfileList', '/s', '/v', 'ProfileImagePath'],
+      { encoding: 'utf8', windowsHide: true }
+    );
+    for (const m of out.matchAll(/ProfileImagePath\s+REG_[A-Z_]+\s+([^\r\n]+)/g)) add(m[1]);
   } catch {
-    return [];
+    /* registry lookup unavailable */
   }
-  return entries
-    .filter((e) => e.isDirectory() && !SKIP_PROFILES.has(e.name.toLowerCase()))
-    .map((e) => path.join(root, e.name));
+
+  try {
+    for (const entry of fs.readdirSync(windowsUsersRoot(), { withFileTypes: true })) {
+      if (entry.isDirectory()) add(path.join(windowsUsersRoot(), entry.name));
+    }
+  } catch {
+    /* nothing readable */
+  }
+  return [...found];
 }
 
 function classicSpotify(home) {
@@ -76,8 +102,10 @@ function hasBundle(appsDir) {
 function profileHasSpotify(home) {
   if (process.platform !== 'win32') return true;
   if (hasBundle(path.join(classicSpotify(home), 'Apps'))) return true;
+  if (hasBundle(path.join(home, 'AppData', 'Local', 'Spotify', 'Apps'))) return true;
   for (const base of storePackages(home)) {
     if (hasBundle(path.join(base, 'LocalState', 'Spotify', 'Apps'))) return true;
+    if (hasBundle(path.join(base, 'LocalCache', 'Roaming', 'Spotify', 'Apps'))) return true;
   }
   return false;
 }
@@ -177,6 +205,7 @@ function candidateAppsDirs(home = spotifyProfile().home) {
 
   if (process.platform === 'win32') {
     dirs.push(path.join(classicSpotify(home), 'Apps'));
+    dirs.push(path.join(home, 'AppData', 'Local', 'Spotify', 'Apps'));
 
     // Redirected %APPDATA% (roaming profiles) on the current user.
     if (home.toLowerCase() === currentHome().toLowerCase()) {
@@ -184,6 +213,7 @@ function candidateAppsDirs(home = spotifyProfile().home) {
         dirs.push(path.join(process.env.APPDATA, 'Spotify', 'Apps'));
       }
       if (process.env.LOCALAPPDATA) {
+        dirs.push(path.join(process.env.LOCALAPPDATA, 'Spotify', 'Apps'));
         for (const name of (() => {
           try {
             return fs.readdirSync(path.join(process.env.LOCALAPPDATA, 'Packages'));
@@ -223,27 +253,43 @@ function candidateAppsDirs(home = spotifyProfile().home) {
  *   { home, appsDir, mode: 'folder', xpuiDir, indexHtml }
  * or null when no install is found.
  */
+/** Look for a Spotify UI bundle inside one Apps directory. */
+function locateIn(appsDir, home) {
+  // Classic: the bundle lives directly in Apps/.
+  const spaPath = path.join(appsDir, 'xpui.spa');
+  if (fs.existsSync(spaPath) && fs.statSync(spaPath).isFile()) {
+    return { home, appsDir, mode: 'spa', spaPath, xpuiDir: path.join(appsDir, 'xpui') };
+  }
+
+  // Already-extracted UI folder.
+  const xpuiDir = path.join(appsDir, 'xpui');
+  const indexHtml = path.join(xpuiDir, 'index.html');
+  if (fs.existsSync(indexHtml) && fs.statSync(indexHtml).isFile()) {
+    return { home, appsDir, mode: 'folder', xpuiDir, indexHtml };
+  }
+
+  // Bundle nested one level down.
+  const nestedSpa = path.join(xpuiDir, 'xpui.spa');
+  if (fs.existsSync(nestedSpa) && fs.statSync(nestedSpa).isFile()) {
+    return { home, appsDir, mode: 'spa', spaPath: nestedSpa, xpuiDir };
+  }
+  return null;
+}
+
 function locate() {
   const profile = spotifyProfile();
+
+  // The installer resolves the exact Apps folder (including unusual layouts)
+  // and passes it down so an elevated window patches the same copy.
+  const override = String(process.env.SPICEKIT_APPS_DIR || '').trim();
+  if (override) {
+    const hit = locateIn(path.resolve(override), profile.home);
+    if (hit) return hit;
+  }
+
   for (const appsDir of candidateAppsDirs(profile.home)) {
-    // Classic: the bundle lives directly in Apps/.
-    const spaPath = path.join(appsDir, 'xpui.spa');
-    if (fs.existsSync(spaPath) && fs.statSync(spaPath).isFile()) {
-      return { home: profile.home, appsDir, mode: 'spa', spaPath, xpuiDir: path.join(appsDir, 'xpui') };
-    }
-
-    // Already-extracted UI folder.
-    const xpuiDir = path.join(appsDir, 'xpui');
-    const indexHtml = path.join(xpuiDir, 'index.html');
-    if (fs.existsSync(indexHtml) && fs.statSync(indexHtml).isFile()) {
-      return { home: profile.home, appsDir, mode: 'folder', xpuiDir, indexHtml };
-    }
-
-    // Bundle nested one level down.
-    const nestedSpa = path.join(xpuiDir, 'xpui.spa');
-    if (fs.existsSync(nestedSpa) && fs.statSync(nestedSpa).isFile()) {
-      return { home: profile.home, appsDir, mode: 'spa', spaPath: nestedSpa, xpuiDir };
-    }
+    const hit = locateIn(appsDir, profile.home);
+    if (hit) return hit;
   }
   return null;
 }
