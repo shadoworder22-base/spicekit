@@ -162,25 +162,62 @@ try {
   }
 
   $profiles = @(Get-ProfileHomes)
-  $found = @()
+
+  # Microsoft Store Spotify keeps its UI bundle inside the app package
+  # (Program Files\WindowsApps\SpotifyAB.SpotifyMusic_...\Apps), not in the
+  # user's AppData. Get-AppxPackage gives the exact folder; the owning profile
+  # is the one with the package's data folder (AppData\Local\Packages\...).
+  $storePkgs = @()
+  try { $storePkgs += Get-AppxPackage -Name 'SpotifyAB.SpotifyMusic' -ErrorAction SilentlyContinue } catch {}
+  if ($elevated) {
+    try { $storePkgs += Get-AppxPackage -AllUsers -Name 'SpotifyAB.SpotifyMusic' -ErrorAction SilentlyContinue } catch {}
+  }
+  $storeHits = @()
+  foreach ($pkg in $storePkgs) {
+    if (-not $pkg.InstallLocation) { continue }
+    $storeApps = Join-Path $pkg.InstallLocation 'Apps'
+    if (-not (Test-SpotifyApps $storeApps)) { continue }
+    $pkgHomes = @()
+    foreach ($h in $profiles) {
+      if ($pkg.PackageFamilyName -and (Test-Path -LiteralPath (Join-Path $h ('AppData\Local\Packages\' + $pkg.PackageFamilyName)))) {
+        $pkgHomes += $h
+      }
+    }
+    if ($pkgHomes.Count -eq 0) { $pkgHomes = @(($env:USERPROFILE).TrimEnd('\')) }
+    foreach ($h in $pkgHomes) {
+      $storeHits += [pscustomobject]@{ Home = $h; Name = (Split-Path $h -Leaf); Apps = $storeApps }
+    }
+  }
+
+  $scan = @()
   foreach ($h in $profiles) {
     $apps = Find-SpotifyApps $h
     if ($apps) {
-      $stamp = 0
-      foreach ($probe in (Join-Path $apps 'xpui.spa'), (Join-Path $apps 'xpui\xpui.spa'), (Join-Path $apps 'xpui\index.html')) {
-        try {
-          if (Test-Path -LiteralPath $probe) {
-            $t = (Get-Item -LiteralPath $probe).LastWriteTimeUtc.Ticks
-            if ($t -gt $stamp) { $stamp = $t }
-          }
-        } catch {}
-      }
-      $found += [pscustomobject]@{
-        Home = $h
-        Name = (Split-Path $h -Leaf)
-        Apps = $apps
-        Stamp = $stamp
-      }
+      $scan += [pscustomobject]@{ Home = $h; Name = (Split-Path $h -Leaf); Apps = $apps }
+    }
+  }
+  foreach ($s in $storeHits) {
+    $dup = @($scan | Where-Object { $_.Home -ieq $s.Home -and $_.Apps -ieq $s.Apps })
+    if ($dup.Count -eq 0) { $scan += $s }
+  }
+
+  $found = @()
+  foreach ($item in $scan) {
+    $stamp = 0
+    $apps = $item.Apps
+    foreach ($probe in (Join-Path $apps 'xpui.spa'), (Join-Path $apps 'xpui\xpui.spa'), (Join-Path $apps 'xpui\index.html')) {
+      try {
+        if (Test-Path -LiteralPath $probe) {
+          $t = (Get-Item -LiteralPath $probe).LastWriteTimeUtc.Ticks
+          if ($t -gt $stamp) { $stamp = $t }
+        }
+      } catch {}
+    }
+    $found += [pscustomobject]@{
+      Home = $item.Home
+      Name = $item.Name
+      Apps = $apps
+      Stamp = $stamp
     }
   }
 
@@ -373,13 +410,34 @@ from the tray, then run the same command again.
 
   if (-not $SkipApply -and -not $NoLaunch) {
     $spotifyExe = Join-Path $targetHome 'AppData\Roaming\Spotify\Spotify.exe'
-    if (Test-Path $spotifyExe) {
+    if (Test-Path -LiteralPath $spotifyExe) {
       if ($elevated) {
         # explorer.exe runs as the signed-in user, so Spotify starts unelevated
         # with the right profile instead of as Administrator.
         Start-Process explorer.exe -ArgumentList ('"' + $spotifyExe + '"')
       } else {
         Start-Process $spotifyExe
+      }
+    } else {
+      # Microsoft Store Spotify: open its app entry through Explorer.
+      $appId = $null
+      try {
+        $pkg = @(Get-AppxPackage -Name 'SpotifyAB.SpotifyMusic' -ErrorAction SilentlyContinue) | Select-Object -First 1
+        if (-not $pkg -and $elevated) {
+          $pkg = @(Get-AppxPackage -AllUsers -Name 'SpotifyAB.SpotifyMusic' -ErrorAction SilentlyContinue) | Select-Object -First 1
+        }
+        if ($pkg -and $pkg.PackageFamilyName) {
+          $appName = 'Spotify'
+          $manifest = Join-Path $pkg.InstallLocation 'AppxManifest.xml'
+          if (Test-Path -LiteralPath $manifest) {
+            $xml = Get-Content -LiteralPath $manifest -Raw -ErrorAction SilentlyContinue
+            if ($xml -and $xml -match '<Application[^>]*\bId="([^"]+)"') { $appName = $Matches[1] }
+          }
+          $appId = $pkg.PackageFamilyName + '!' + $appName
+        }
+      } catch {}
+      if ($appId) {
+        Start-Process explorer.exe -ArgumentList ('shell:AppsFolder\' + $appId)
       }
     }
   }

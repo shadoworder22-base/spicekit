@@ -143,16 +143,34 @@ function stopSpotify() {
 function launchSpotify() {
   try {
     if (process.platform === 'win32') {
-      const { spotifyExe, isElevated } = require('./spotify');
+      const { spotifyExe, isElevated, storeSpotifyDirs } = require('./spotify');
       const exe = spotifyExe();
-      if (!exe) return;
-      if (isElevated()) {
-        // Explorer runs as the signed-in user, so this launches Spotify
-        // unelevated (and with that user's %APPDATA%) from an admin window.
-        spawn('explorer.exe', [exe], { detached: true, stdio: 'ignore' }).unref();
+      if (exe) {
+        if (isElevated()) {
+          // Explorer runs as the signed-in user, so this launches Spotify
+          // unelevated (and with that user's %APPDATA%) from an admin window.
+          spawn('explorer.exe', [exe], { detached: true, stdio: 'ignore' }).unref();
+          return;
+        }
+        spawn(exe, [], { detached: true, stdio: 'ignore' }).unref();
         return;
       }
-      spawn(exe, [], { detached: true, stdio: 'ignore' }).unref();
+      // Microsoft Store Spotify has no Spotify.exe under %APPDATA%; open it
+      // through its app entry instead.
+      const store = storeSpotifyDirs()[0];
+      if (store) {
+        const installName = path.basename(path.dirname(store.appsDir));
+        const parts = installName.split('_');
+        if (parts.length >= 2) {
+          const family = `${parts[0]}_${parts[parts.length - 1]}`;
+          spawn('explorer.exe', [`shell:AppsFolder\\${family}!Spotify`], {
+            detached: true,
+            stdio: 'ignore',
+          }).unref();
+          return;
+        }
+      }
+      return;
     } else if (process.platform === 'darwin') {
       spawn('open', ['-a', 'Spotify'], { detached: true, stdio: 'ignore' }).unref();
     } else {

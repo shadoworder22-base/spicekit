@@ -4,6 +4,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
+const { execFileSync } = require('child_process');
 const AdmZip = require('adm-zip');
 
 const { locate, isSpotifyRunning, isElevated, spotifyProfile, dataHome } = require('./spotify');
@@ -31,6 +32,61 @@ const MARK_END = '<!-- spicekit:end -->';
 
 function hashFile(file) {
   return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+}
+
+/**
+ * Microsoft Store Spotify lives in WindowsApps, whose files are owned by
+ * TrustedInstaller and are read-only even for Administrators. When this process
+ * is elevated, take ownership of that one bundle file and grant Administrators
+ * full control so the patch can be written (and restored later).
+ */
+function ensureFileWritable(file) {
+  const writable = () => {
+    try {
+      fs.accessSync(file, fs.constants.W_OK);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  if (writable()) return true;
+  try {
+    fs.chmodSync(file, 0o666);
+  } catch {
+    /* non-fatal */
+  }
+  if (writable()) return true;
+
+  if (process.platform === 'win32' && isElevated()) {
+    // The file the Store package keeps inside WindowsApps is the only one we
+    // touch; grant Administrators (S-1-5-32-544) full control on it.
+    try {
+      execFileSync('takeown', ['/F', file], { stdio: 'ignore', windowsHide: true });
+    } catch {
+      /* non-fatal */
+    }
+    try {
+      execFileSync('icacls', [file, '/grant', '*S-1-5-32-544:F'], {
+        stdio: 'ignore',
+        windowsHide: true,
+      });
+    } catch {
+      /* non-fatal */
+    }
+    if (writable()) return true;
+  }
+  return false;
+}
+
+function writeFailure(file) {
+  if (/\\WindowsApps\\/i.test(file)) {
+    return new Error(
+      'Spotify came from the Microsoft Store and its files are protected. Close this window, open PowerShell as Administrator ("Run as administrator"), and run the same command again.'
+    );
+  }
+  return new Error(
+    `Could not write ${file}. Fully quit Spotify (tray -> Quit), make sure this folder is writable, then run this again.`
+  );
 }
 
 function ensureDataDir() {
@@ -354,6 +410,7 @@ function applySpa(loc, { theme, themeFile, extensions, readonly }) {
 
     const outZip = new AdmZip();
     outZip.addLocalFolder(workDir, '');
+    if (!ensureFileWritable(loc.spaPath)) throw writeFailure(loc.spaPath);
     fs.writeFileSync(loc.spaPath, outZip.toBuffer());
 
     if (readonly) {
@@ -447,6 +504,7 @@ function syncMembership() {
   } catch {
     /* non-fatal */
   }
+  if (!ensureFileWritable(loc.spaPath)) throw writeFailure(loc.spaPath);
   fs.writeFileSync(loc.spaPath, zip.toBuffer());
   state.appliedHash = hashFile(loc.spaPath);
   writeState(state);
@@ -482,6 +540,7 @@ function restore() {
   } catch {
     /* non-fatal */
   }
+  if (!ensureFileWritable(loc.spaPath)) throw writeFailure(loc.spaPath);
   fs.copyFileSync(BACKUP_SPA, loc.spaPath);
 
   delete state.appliedHash;

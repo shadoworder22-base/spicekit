@@ -98,6 +98,52 @@ function hasBundle(appsDir) {
   );
 }
 
+let cachedStore = null;
+
+/**
+ * Microsoft Store Spotify: the UI bundle lives inside the app package at
+ * <InstallLocation>\Apps (under C:\Program Files\WindowsApps), and the user
+ * data is in <home>\AppData\Local\Packages\<PackageFamilyName>. Returns
+ * [{ home, appsDir }] for every profile that owns the package.
+ */
+function storeSpotifyDirs() {
+  if (process.platform !== 'win32') return [];
+  if (cachedStore) return cachedStore;
+  const results = [];
+  const script = [
+    "$ErrorActionPreference='SilentlyContinue'",
+    '$p=@()',
+    "try { $p += Get-AppxPackage -Name 'SpotifyAB.SpotifyMusic' } catch {}",
+    "try { $p += Get-AppxPackage -AllUsers -Name 'SpotifyAB.SpotifyMusic' } catch {}",
+    "$p | Where-Object { $_.InstallLocation } | Sort-Object InstallLocation -Unique | ForEach-Object { $_.InstallLocation + '|' + $_.PackageFamilyName }",
+  ].join('; ');
+  try {
+    const out = execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', script], {
+      encoding: 'utf8',
+      windowsHide: true,
+      timeout: 20000,
+    });
+    for (const line of out.split(/\r?\n/)) {
+      const [installLoc, family] = line.trim().split('|');
+      if (!installLoc || !family) continue;
+      const appsDir = path.join(installLoc, 'Apps');
+      if (!hasBundle(appsDir)) continue;
+      const homes = windowsUserHomes().filter((h) =>
+        fs.existsSync(path.join(h, 'AppData', 'Local', 'Packages', family))
+      );
+      for (const home of homes.length ? homes : [currentHome()]) {
+        if (!results.some((r) => r.home === home && r.appsDir === appsDir)) {
+          results.push({ home, appsDir });
+        }
+      }
+    }
+  } catch {
+    /* Store lookup unavailable */
+  }
+  cachedStore = results;
+  return results;
+}
+
 /** True when this profile has a Spotify UI bundle we can patch. */
 function profileHasSpotify(home) {
   if (process.platform !== 'win32') return true;
@@ -107,7 +153,8 @@ function profileHasSpotify(home) {
     if (hasBundle(path.join(base, 'LocalState', 'Spotify', 'Apps'))) return true;
     if (hasBundle(path.join(base, 'LocalCache', 'Roaming', 'Spotify', 'Apps'))) return true;
   }
-  return false;
+  const key = path.resolve(home).toLowerCase();
+  return storeSpotifyDirs().some((s) => path.resolve(s.home).toLowerCase() === key);
 }
 
 /** Newest write time of the Spotify client in a profile, for ranking. */
@@ -291,6 +338,14 @@ function locate() {
     const hit = locateIn(appsDir, profile.home);
     if (hit) return hit;
   }
+
+  // Microsoft Store package (WindowsApps\SpotifyAB.SpotifyMusic_...\Apps).
+  const key = path.resolve(profile.home).toLowerCase();
+  for (const store of storeSpotifyDirs()) {
+    if (path.resolve(store.home).toLowerCase() !== key) continue;
+    const hit = locateIn(store.appsDir, profile.home);
+    if (hit) return hit;
+  }
   return null;
 }
 
@@ -346,4 +401,5 @@ module.exports = {
   profileHasSpotify,
   dataHome,
   spotifyExe,
+  storeSpotifyDirs,
 };
