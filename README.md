@@ -130,10 +130,27 @@ button; keyboard shortcuts and player controls are disabled until the update
 is installed. Running `spicekit update` installs the new version and restarts
 Spotify, which removes the lock. The check repeats on launch, when Spotify is
 brought back to the front and every 15 minutes, so a new version published
-while someone is listening locks their old build too. An install with no
-GitHub repo (a manual checkout or a zip handed out locally) has no version to
-ask, so it skips the check, and an offline launch with no cached newer version
-fails open rather than locking you out.
+while someone is listening locks their old build too. The update check always
+uses the public `shadoworder22-base/spicekit` repo (an old
+`adrianokokunja012-debug/spicekit` name in `install.json`, or a missing
+`install.json` from a manual/ZIP install, is normalised to it), so every
+release enforces updates. It tries raw.githubusercontent.com first and jsDelivr
+as a fallback, and an offline launch with no cached newer version fails open
+rather than locking you out.
+
+> **Installs made before 0.24.1 with the old one-liner** still carry the old
+> account URL and an older runtime, which only checks the retired repo (stuck
+> at 0.23.0). Those PCs do not see newer releases until the current one-liner
+> above is run once (or `spicekit update --repo shadoworder22-base/spicekit`);
+> after that they check the public repo and self-update normally with
+> `spicekit update`. All releases live in `shadoworder22-base/spicekit`;
+> old-account names and a missing `install.json` are pointed there
+> automatically, and `spicekit update` rewrites `install.json` to the current
+> repo.
+
+If raw.githubusercontent.com still serves the previous version right after you
+publish (GitHub's CDN can lag a few minutes), wait a moment and re-check;
+`spicekit update --check` uses the same two sources.
 
 ```bash
 spicekit update --check                    # only say whether a newer version exists
@@ -146,7 +163,8 @@ spicekit update --no-restart               # leave Spotify closed after patching
 
 If a patch fails midway, the previous files are restored automatically.
 Version numbers are the release signal: bump `package.json`,
-`SpiceKit.version` and the catalog version for each update you publish.
+`package-lock.json` and `SpiceKit.version` for each update you publish (the
+catalog version is read from `package.json` when the patch is staged).
 
 ### Reinstalling
 
@@ -428,7 +446,7 @@ Drop a `.js` file into `assets/extensions/`. It runs after `inject.js`, so
 ## Runtime API (`window.SpiceKit`)
 
 ```js
-SpiceKit.version                 // "0.24.0"
+SpiceKit.version                 // "0.24.1"
 SpiceKit.catalog                 // { activeTheme, themes[], extensions[] }
 
 // lifecycle

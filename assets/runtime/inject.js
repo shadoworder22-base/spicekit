@@ -263,7 +263,7 @@
   let lastRaw = null;
   let trackTimer = null;
 
-  api.version = '0.24.0';
+  api.version = '0.24.1';
   api.catalog = catalog;
 
   /* ---------- toast ---------- */
@@ -371,11 +371,18 @@
   // runtime compares itself with the published version and pauses spicekit
   // until the user runs `spicekit update`.
   //
-  // The repo comes from install.json (staged into the catalog), so installs
-  // from a one-liner check automatically. Local/manual installs have no repo
-  // and skip the online lookup.
-  const UPDATE_REPO =
-    catalog && typeof catalog.repo === 'string' ? catalog.repo : '';
+  // The repo comes from install.json (staged into the catalog). Installs made
+  // with the old account URL still carry that name, and local/ZIP installs may
+  // have no repo at all; both fall back to the public repo so the update gate
+  // keeps working everywhere.
+  const CANONICAL_REPO = 'shadoworder22-base/spicekit';
+  const LEGACY_REPOS = { 'adrianokokunja012-debug/spicekit': true };
+  function normalizeUpdateRepo(value) {
+    const repo = typeof value === 'string' ? value.trim() : '';
+    if (!repo || LEGACY_REPOS[repo.toLowerCase()]) return CANONICAL_REPO;
+    return repo;
+  }
+  const UPDATE_REPO = normalizeUpdateRepo(catalog && catalog.repo);
 
   function versionParts(v) {
     return String(v || '')
@@ -413,12 +420,33 @@
     }
   })();
 
-  function updateSource() {
+  function updateSources() {
     const override = api.settings.get('updateUrl', '');
-    if (override) return override;
-    return UPDATE_REPO
-      ? 'https://raw.githubusercontent.com/' + UPDATE_REPO + '/main/package.json'
-      : '';
+    if (override) return [override];
+    // raw.githubusercontent is canonical; jsDelivr is a second CDN in case the
+    // first one is blocked, slow or still serving the previous release.
+    return [
+      'https://raw.githubusercontent.com/' + UPDATE_REPO + '/main/package.json',
+      'https://cdn.jsdelivr.net/gh/' + UPDATE_REPO + '@main/package.json',
+    ];
+  }
+
+  async function fetchPublishedVersion() {
+    let lastErr = null;
+    for (const source of updateSources()) {
+      try {
+        const url = source + (source.indexOf('?') >= 0 ? '&' : '?') + 't=' + Date.now();
+        const res = await fetch(url, { cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        const latest = data && typeof data.version === 'string' ? data.version : null;
+        if (!latest) throw new Error('no version');
+        return latest;
+      } catch (err) {
+        lastErr = err;
+      }
+    }
+    throw lastErr || new Error('no update source');
   }
 
   function copyText(text) {
@@ -561,20 +589,13 @@
   }
 
   async function checkForUpdates(manual) {
-    const url = updateSource();
-    if (!url) {
+    if (!updateSources().length) {
       if (manual) api.toast('No update source configured yet.');
       return api.updateRequired;
     }
     lastAttemptAt = Date.now();
     try {
-      const res = await fetch(url + (url.indexOf('?') >= 0 ? '&' : '?') + 't=' + Date.now(), {
-        cache: 'no-store',
-      });
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      const data = await res.json();
-      const latest = data && typeof data.version === 'string' ? data.version : null;
-      if (!latest) throw new Error('no version');
+      const latest = await fetchPublishedVersion();
       lastCheckError = null;
       api.latestVersion = latest;
       api.settings.set('latest', { version: latest, at: Date.now() });

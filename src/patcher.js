@@ -8,6 +8,7 @@ const { execFileSync } = require('child_process');
 const AdmZip = require('adm-zip');
 
 const { locate, isSpotifyRunning, isElevated, spotifyProfile, dataHome } = require('./spotify');
+const { normalizeRepo } = require('./repo');
 const discord = require('./discord');
 
 const ASSETS = path.join(__dirname, '..', 'assets');
@@ -135,16 +136,25 @@ function extLabel(file) {
 }
 
 /**
- * The repo this install updates from, when there is one. The installer writes
- * it to install.json; manual checkouts don't have that file, so the runtime's
- * online update check is skipped there.
+ * The repo this install updates from. The installer writes it to install.json;
+ * old installs and manual checkouts are normalised to the public repo so the
+ * runtime still has somewhere to check for releases.
  */
 function updateRepo() {
   try {
     const cfg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'install.json'), 'utf8'));
-    return typeof cfg.repo === 'string' ? cfg.repo : '';
+    return normalizeRepo(cfg.repo);
   } catch {
-    return '';
+    return normalizeRepo('');
+  }
+}
+
+function updateBranch() {
+  try {
+    const cfg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'install.json'), 'utf8'));
+    return typeof cfg.branch === 'string' && cfg.branch.trim() ? cfg.branch.trim() : 'main';
+  } catch {
+    return 'main';
   }
 }
 
@@ -288,8 +298,9 @@ function stageInto(outDir, activeTheme, themeFile, extensions) {
   }
 
   const catalog = {
-    version: '0.24.0',
+    version: require('../package.json').version,
     repo: updateRepo(),
+    branch: updateBranch(),
     activeTheme,
     themes: listThemes().map((name) => ({
       id: name,

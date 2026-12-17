@@ -10,6 +10,7 @@ const AdmZip = require('adm-zip');
 
 const patcher = require('./patcher');
 const { isSpotifyRunning } = require('./spotify');
+const { normalizeRepo } = require('./repo');
 
 const ROOT = path.join(__dirname, '..');
 const REPLACE_DIRS = ['assets', 'src', 'bin'];
@@ -21,6 +22,13 @@ function readConfig() {
   } catch {
     return {};
   }
+}
+
+function rememberRepo(repo, branch) {
+  const cfg = readConfig();
+  cfg.repo = repo;
+  cfg.branch = branch;
+  fs.writeFileSync(path.join(ROOT, 'install.json'), JSON.stringify(cfg, null, 2) + '\n');
 }
 
 function readJson(file) {
@@ -89,6 +97,22 @@ function fetchText(url, redirects = 0) {
     req.on('error', reject);
     req.setTimeout(20000, () => req.destroy(new Error('request timed out')));
   });
+}
+
+async function fetchPublishedVersion(repo, branch) {
+  const urls = [
+    `https://raw.githubusercontent.com/${repo}/${branch}/package.json`,
+    `https://cdn.jsdelivr.net/gh/${repo}@${branch}/package.json`,
+  ];
+  let lastErr = null;
+  for (const url of urls) {
+    try {
+      return JSON.parse(await fetchText(url)).version;
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+  throw lastErr || new Error('no update source configured');
 }
 
 /** Find the folder in the extracted zip that holds bin/spicekit.js. */
@@ -208,28 +232,21 @@ async function versionFromZip(zipUrl) {
 
 async function run(opts = {}) {
   const cfg = readConfig();
-  const repo = opts.repo || cfg.repo || '';
+  const repo = normalizeRepo(opts.repo || cfg.repo || '');
   const branch = opts.branch || cfg.branch || 'main';
   const zipOverride = opts.zip || cfg.zip || '';
   const current = readJson(path.join(ROOT, 'package.json'));
 
   if (opts.check) {
-    if (!repo && !zipOverride) {
-      throw new Error('no update source configured; rerun the installer or pass --repo user/name');
-    }
     const latest = zipOverride
       ? await versionFromZip(zipOverride)
-      : JSON.parse(await fetchText(`https://raw.githubusercontent.com/${repo}/${branch}/package.json`)).version;
+      : await fetchPublishedVersion(repo, branch);
     return {
       check: true,
       current: current.version,
       latest,
       available: compare(latest, current.version) > 0,
     };
-  }
-
-  if (!repo && !zipOverride) {
-    throw new Error('no update source configured; rerun the installer or pass --repo user/name');
   }
 
   const status = patcher.status();
@@ -251,6 +268,7 @@ async function run(opts = {}) {
 
     const latest = readJson(path.join(root, 'package.json'));
     if (!opts.force && compare(latest.version, current.version) <= 0) {
+      if (!opts.repo && !opts.zip) rememberRepo(repo, branch);
       return { updated: false, version: current.version };
     }
 
@@ -291,6 +309,7 @@ async function run(opts = {}) {
       stopSpotify();
       console.log(`  applying theme "${theme}"`);
       const applied = freshPatcher.apply({ theme, force: true });
+      if (!opts.repo && !opts.zip) rememberRepo(repo, branch);
       return applied;
     };
 
