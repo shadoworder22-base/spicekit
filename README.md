@@ -146,7 +146,9 @@ rather than locking you out.
 > `spicekit update`. All releases live in `shadoworder22-base/spicekit`;
 > old-account names and a missing `install.json` are pointed there
 > automatically, and `spicekit update` rewrites `install.json` to the current
-> repo.
+> repo. If an old 0.23.x updater fails with `dataHome is not a function`, it
+> kept a stale helper module cached; retry `spicekit update` (0.24.2 reloads
+> the local modules before patching) or run the current one-liner once.
 
 If raw.githubusercontent.com still serves the previous version right after you
 publish (GitHub's CDN can lag a few minutes), wait a moment and re-check;
@@ -446,7 +448,7 @@ Drop a `.js` file into `assets/extensions/`. It runs after `inject.js`, so
 ## Runtime API (`window.SpiceKit`)
 
 ```js
-SpiceKit.version                 // "0.24.1"
+SpiceKit.version                 // "0.24.2"
 SpiceKit.catalog                 // { activeTheme, themes[], extensions[] }
 
 // lifecycle

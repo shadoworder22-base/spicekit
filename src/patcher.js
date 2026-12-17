@@ -7,6 +7,18 @@ const crypto = require('crypto');
 const { execFileSync } = require('child_process');
 const AdmZip = require('adm-zip');
 
+// During a self-update the old updater keeps its previously loaded ./spotify
+// module cached, and older versions did not export every helper this patcher
+// needs (for example dataHome). Reload the local helpers from disk so an
+// in-place update always applies with the freshly downloaded code.
+for (const mod of ['./spotify', './discord', './repo']) {
+  try {
+    delete require.cache[require.resolve(mod)];
+  } catch {
+    /* not present in older layouts */
+  }
+}
+
 const { locate, isSpotifyRunning, isElevated, spotifyProfile, dataHome } = require('./spotify');
 const { normalizeRepo } = require('./repo');
 const discord = require('./discord');

@@ -298,10 +298,16 @@ async function run(opts = {}) {
       }
 
       // This module was loaded before the files above were replaced, so drop
-      // the cached patcher and use the freshly installed code. Without this,
-      // an update applies new assets with the old patcher (new scripts missing
-      // from the injected HTML).
-      delete require.cache[require.resolve('./patcher')];
+      // the cached local modules and use the freshly installed code. Without
+      // this, an update applies new assets with old code (or a cached ./spotify
+      // from an older release that lacks helpers the new patcher needs).
+      for (const mod of ['./patcher', './spotify', './discord', './repo']) {
+        try {
+          delete require.cache[require.resolve(mod)];
+        } catch {
+          /* optional module */
+        }
+      }
       const freshPatcher = require('./patcher');
 
       const theme = status.state.theme || 'default';
