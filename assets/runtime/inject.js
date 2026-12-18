@@ -263,7 +263,7 @@
   let lastRaw = null;
   let trackTimer = null;
 
-  api.version = '0.25.1';
+  api.version = '0.26.0';
   api.catalog = catalog;
 
   /* ---------- toast ---------- */
@@ -1973,16 +1973,17 @@
       haloSilver.addColorStop(0.5, 'rgba(184, 184, 190, 0.3)');
       haloSilver.addColorStop(1, 'rgba(118, 118, 124, 0.18)');
       ctx.save();
-      ctx.shadowBlur = (o.mini ? 3 : 9) + burst * 5;
+      ctx.shadowBlur = (o.mini ? 1.6 : 9) + burst * 5;
       for (let i = 0; i < count; i++) {
         const env = envs[i];
         if (env < 0.02) continue;
         const x = xStart + i * step + (step - barW) / 2;
         const silver = heats[i] > 0.5;
         ctx.fillStyle = silver ? haloSilver : haloRed;
-        ctx.shadowColor = silver ? 'rgba(210, 210, 216, 0.58)' : 'rgba(255, 22, 44, 0.88)';
-        ctx.globalAlpha = Math.min(1, (o.mini ? 0.1 + env * 0.3 : 0.16 + env * 0.58));
-        waveRoundedBar(ctx, x - 0.5, o.baseY - heights[i], barW + 1, heights[i], (barW + 1) / 2);
+        ctx.shadowColor = silver ? 'rgba(210, 210, 216, 0.58)' : (o.mini ? 'rgba(255, 22, 44, 0.55)' : 'rgba(255, 22, 44, 0.88)');
+        ctx.globalAlpha = Math.min(1, (o.mini ? 0.035 + env * 0.13 : 0.16 + env * 0.58));
+        const hw = o.mini ? barW : barW + 1;
+        waveRoundedBar(ctx, x - (o.mini ? 0 : 0.5), o.baseY - heights[i], hw, heights[i], hw / 2);
       }
       ctx.restore();
       ctx.globalAlpha = 1;
@@ -2009,10 +2010,10 @@
           g.addColorStop(0.6, 'rgba(208, 208, 210, 0.98)');
           g.addColorStop(1, 'rgba(228, 228, 230, 0.99)');
         } else if (kind === 'mini') {
-          g.addColorStop(0, 'rgba(244, 62, 68, 0.98)');
-          g.addColorStop(0.18, 'rgba(240, 56, 64, 0.98)');
-          g.addColorStop(0.5, 'rgba(234, 52, 62, 0.98)');
-          g.addColorStop(0.75, 'rgba(224, 48, 60, 0.98)');
+          g.addColorStop(0, 'rgba(255, 96, 104, 0.99)');
+          g.addColorStop(0.18, 'rgba(250, 78, 86, 0.99)');
+          g.addColorStop(0.5, 'rgba(240, 58, 68, 0.99)');
+          g.addColorStop(0.75, 'rgba(226, 50, 62, 0.98)');
           g.addColorStop(0.88, 'rgba(186, 38, 50, 0.96)');
           g.addColorStop(1, 'rgba(128, 26, 36, 0.94)');
         } else {
@@ -2046,9 +2047,9 @@
         const kind = o.mini ? 'mini' : (heats[i] > 0.8 ? 'white' : (heats[i] > 0.5 ? 'silver' : 'red'));
         ctx.fillStyle = barPaint(kind, hgt);
         ctx.shadowColor = kind === 'red' || kind === 'mini' ? 'rgba(255, 34, 50, 0.9)' : 'rgba(228, 228, 234, 0.6)';
-        ctx.shadowBlur = kind === 'mini' ? 3 : 5;
+        ctx.shadowBlur = kind === 'mini' ? 2 : 5;
         if (kind === 'mini') {
-          ctx.globalAlpha = 0.72 + 0.28 * (0.45 * waveHash(i * 1.91 + o.seed * 4.7) + 0.55 * env);
+          ctx.globalAlpha = 0.84 + 0.16 * (0.45 * waveHash(i * 1.91 + o.seed * 4.7) + 0.55 * env);
         } else {
           ctx.globalAlpha = Math.min(1, 0.14 + 0.86 * fade) * tail;
         }
@@ -2240,8 +2241,8 @@
       const slider = local(volumeTrack);
       const miniBase = Math.round(slider.t - 1);
       const miniMax = Math.min(38, Math.max(14, miniBase + 1));
-      const miniX0 = slider.l - 2;
-      const miniX1 = Math.min(slider.r + 4, w - 8);
+      const miniX0 = slider.l + 2;
+      const miniX1 = Math.min(slider.r + 1, w - 8);
       if (miniX1 - miniX0 >= 36 && miniMax >= 10) {
         paintCluster({
           x0: miniX0,

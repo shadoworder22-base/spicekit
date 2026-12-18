@@ -656,15 +656,16 @@ html.spicekit-on [data-testid="now-playing-bar"] button {
 }
 html.spicekit-on [data-testid="now-playing-bar"] [data-testid="control-button-skip-back"],
 html.spicekit-on [data-testid="now-playing-bar"] [data-testid="control-button-skip-forward"] {
-  color: #ededf0 !important;
+  color: #b0b0b4 !important;
 }
 html.spicekit-on [data-testid="now-playing-bar"] [data-testid="lyrics-button"],
 html.spicekit-on [data-testid="now-playing-bar"] [data-testid="control-button-queue"],
-html.spicekit-on [data-testid="now-playing-bar"] [aria-label*="Connect to a device"],
+html.spicekit-on [data-testid="now-playing-bar"] button[aria-describedby*="connect"],
+html.spicekit-on [data-testid="now-playing-bar"] button[aria-label*="Connect"],
 html.spicekit-on [data-testid="now-playing-bar"] [data-testid="volume-bar-toggle-mute-button"],
 html.spicekit-on [data-testid="now-playing-bar"] [data-testid="pip-toggle-button"],
 html.spicekit-on [data-testid="now-playing-bar"] [data-testid="fullscreen-mode-button"] {
-  color: #d4d4d7 !important;
+  color: #c0c0c3 !important;
 }
 html.spicekit-on [data-testid="general-controls"] button:not([data-testid="control-button-playpause"]):hover,
 html.spicekit-on [data-testid="lyrics-button"]:hover,
@@ -679,15 +680,22 @@ html.spicekit-on [data-testid="fullscreen-mode-button"]:hover {
   transform: scale(1.06);
 }
 html.spicekit-on [data-testid="control-button-playpause"] {
+  width: 36px !important;
+  height: 36px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
   transition: transform 0.15s ease;
 }
 html.spicekit-on [data-testid="control-button-playpause"] span[class*="button-primary__inn"] {
-  width: 36px !important;
-  height: 36px !important;
+  position: relative !important;
+  top: 1.5px !important;
+  width: 35px !important;
+  height: 35px !important;
   background-color: #f7f7f7 !important;
   background-image: none !important;
   color: #0a0a0a !important;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.45) !important;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.35) !important;
   transition: box-shadow 0.16s ease, transform 0.16s ease, background-color 0.16s ease !important;
 }
 html.spicekit-on [data-testid="control-button-playpause"]:hover span[class*="button-primary__inn"] {
@@ -705,9 +713,9 @@ html.spicekit-on [data-testid="now-playing-widget-v2"] button:hover {
 
 /* progress + volume sliders: charcoal remainder, white-hot core with red glow */
 html.spicekit-on [data-testid="progress-bar-background"] > div:first-child {
-  background-color: #68686c !important;
-  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0.1)) !important;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05) !important;
+  background-color: #5c5c5f !important;
+  background-image: none !important;
+  box-shadow: none !important;
   border-radius: 999px !important;
   overflow: visible !important;
   /* the native fill is a full-width element slid left; clip it to the track
@@ -720,9 +728,9 @@ html.spicekit-on [data-testid="progress-bar-background"] > div:first-child > div
 }
 html.spicekit-on [data-testid="progress-bar-background"] > div:first-child > div > div {
   background-color: #ffffff !important;
-  background-image: linear-gradient(90deg, #ffffff 0%, #ffffff 100%) !important;
+  background-image: linear-gradient(180deg, #ffdcdd 0px, #ffdcdd 1px, #ffffff 1px, #ffffff calc(100% - 1px), #ffdcdd calc(100% - 1px)) !important;
   background-size: 100% 100% !important;
-  box-shadow: 0 0 10px rgba(255, 24, 53, 0.98), 0 0 5px rgba(255, 44, 64, 0.94), 0 0 1.5px rgba(255, 255, 255, 0.98) !important;
+  box-shadow: 0 0 2px rgba(255, 170, 174, 0.85), 0 0 16px rgba(255, 0, 14, 0.85), 0 0 9px rgba(255, 0, 16, 1), 0 0 4px rgba(255, 0, 16, 1), 0 0 2px rgba(255, 0, 16, 1), 0 0 1px rgba(255, 236, 236, 0.95) !important;
   border-radius: 999px !important;
 }
 html.spicekit-on [data-testid="now-playing-bar"] [data-testid="volume-bar"] {
@@ -731,22 +739,29 @@ html.spicekit-on [data-testid="now-playing-bar"] [data-testid="volume-bar"] {
   column-gap: 4px !important;
 }
 html.spicekit-on [data-testid="now-playing-bar"] [data-testid="volume-bar"] > div:not(:has(button)) {
-  width: 114px !important;
-  flex: 0 0 114px !important;
-  height: 20px !important;
+  position: relative !important;
+  top: 1px !important;
+  width: 116px !important;
+  flex: 0 0 116px !important;
+  height: 19px !important;
   margin-left: -10px !important;
   margin-top: 0 !important;
   padding: 0 7px !important;
   box-sizing: border-box !important;
+  overflow: hidden !important;
   border-radius: 999px !important;
-  background: linear-gradient(180deg, #3a393b 0%, #242325 100%) !important;
-  box-shadow: 0 0 14px rgba(255, 24, 53, 0.22), inset 0 0 0 1px rgba(255, 255, 255, 0.08) !important;
+  /* left-cap ember from the start of the fill, clipped to the pill shape */
+  background: radial-gradient(ellipse 30px 15px at 4px 50%, rgba(255, 0, 16, 0.66), rgba(255, 0, 16, 0.28) 45%, rgba(255, 0, 16, 0) 76%), linear-gradient(180deg, #27272a 0%, #1e1e21 100%) !important;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.045), inset 0 1px 0 rgba(255, 255, 255, 0.03) !important;
 }
 html.spicekit-on [data-testid="now-playing-bar"] [data-testid="volume-bar"] [data-testid="progress-bar"] {
-  height: 20px !important;
+  height: 19px !important;
   display: flex !important;
   align-items: center !important;
   position: relative !important;
+  overflow: visible !important;
+  overflow-x: visible !important;
+  overflow-y: visible !important;
 }
 html.spicekit-on [data-testid="now-playing-bar"] [data-testid="volume-bar"] [data-testid="progress-bar-background"] {
   left: 0 !important;
@@ -756,19 +771,25 @@ html.spicekit-on [data-testid="now-playing-bar"] [data-testid="volume-bar"] [dat
   top: 50% !important;
   transform: translateY(-50%) !important;
   border-radius: 999px !important;
-  clip-path: inset(-12px 0 -12px 0) !important;
+  clip-path: inset(-22px 0 -22px 0) !important;
 }
 html.spicekit-on [data-testid="now-playing-bar"] [data-testid="volume-bar"] [data-testid="progress-bar-background"] > div:first-child {
   height: 6px !important;
-  background-color: #656466 !important;
-  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0.08)) !important;
+  background-color: #606063 !important;
+  background-image: none !important;
   box-shadow: none !important;
   border-radius: 999px !important;
 }
-html.spicekit-on [data-testid="now-playing-bar"] [data-testid="volume-bar"] [data-testid="progress-bar-background"] > div:first-child > div,
-html.spicekit-on [data-testid="now-playing-bar"] [data-testid="volume-bar"] [data-testid="progress-bar-background"] > div:first-child > div > div {
+html.spicekit-on [data-testid="now-playing-bar"] [data-testid="volume-bar"] [data-testid="progress-bar-background"] > div:first-child > div {
   height: 6px !important;
   border-radius: 999px !important;
+}
+html.spicekit-on [data-testid="now-playing-bar"] [data-testid="volume-bar"] [data-testid="progress-bar-background"] > div:first-child > div > div {
+  height: 6px !important;
+  background-image: linear-gradient(180deg, #ff9fa2 0px, #ff9fa2 1px, #ffffff 1px, #ffffff 5px, #f34458 5px) !important;
+  background-size: 100% 100% !important;
+  border-radius: 999px !important;
+  box-shadow: 0 0 24px rgba(255, 0, 14, 0.62), 0 0 14px rgba(255, 0, 14, 1), 0 0 8px rgba(255, 0, 14, 1), 0 0 4px rgba(255, 0, 14, 1), 0 0 2px rgba(255, 0, 14, 1), 0 0 1px rgba(255, 215, 217, 0.95) !important;
 }
 html.spicekit-on [data-testid="now-playing-bar"] [data-testid="pip-toggle-button"],
 html.spicekit-on [data-testid="now-playing-bar"] [data-testid="fullscreen-mode-button"] {
@@ -780,27 +801,87 @@ html.spicekit-on [data-testid="now-playing-bar"] [data-testid="fullscreen-mode-b
 }
 html.spicekit-on [data-testid="now-playing-bar"] [data-testid="pip-toggle-button"] {
   margin-left: 6px !important;
+  left: -7px !important;
 }
 html.spicekit-on [data-testid="now-playing-bar"] [data-testid="fullscreen-mode-button"] {
   margin-right: 6px !important;
 }
 html.spicekit-on [data-testid="now-playing-bar"] [data-testid="volume-bar"]:hover [data-testid="progress-bar-background"] > div:first-child > div > div {
-  box-shadow: 0 0 13px rgba(255, 24, 53, 1), 0 0 7px rgba(255, 80, 96, 0.95), 0 0 2.5px rgba(255, 255, 255, 0.98) !important;
+  box-shadow: 0 0 24px rgba(255, 0, 14, 0.85), 0 0 14px rgba(255, 0, 14, 1), 0 0 8px rgba(255, 0, 14, 1), 0 0 4px rgba(255, 0, 14, 1), 0 0 2px rgba(255, 0, 14, 1), 0 0 1px rgba(255, 240, 240, 0.98) !important;
   filter: brightness(1.04);
 }
 html.spicekit-on [data-testid="progress-bar-handle"] {
   background-color: #ffffff !important;
-  box-shadow: 0 0 8px rgba(255, 24, 53, 0.85) !important;
+  box-shadow: 0 0 9px rgba(255, 0, 14, 0.9) !important;
 }
 html.spicekit-on [data-testid="player-controls"] [data-testid="progress-bar-handle"] {
   display: block !important;
+  position: absolute !important;
+  top: 50% !important;
+  transform: translateY(-50%) !important;
   width: 9px !important;
-  height: 9px !important;
+  height: 6px !important;
   margin-left: -4.5px !important;
-  border-radius: 50% !important;
+  border-radius: 999px !important;
   opacity: 1 !important;
   pointer-events: none;
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.55), 0 0 9px rgba(255, 24, 53, 0.95), 0 0 3px rgba(255, 255, 255, 0.9) !important;
+  background-color: #ffffff !important;
+  background-image: linear-gradient(180deg, #ffd1d3 0px, #ffd1d3 1px, #ffffff 1px, #ffffff 5px, #ffd1d3 5px) !important;
+  box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.45), 0 0 10px rgba(255, 0, 14, 0.95), 0 0 3px rgba(255, 255, 255, 0.9) !important;
+}
+/* transport + side icons: match the reference weight and optical spacing */
+html.spicekit-on [data-testid="now-playing-bar"] button[aria-label*="Shuffle"] svg,
+html.spicekit-on [data-testid="now-playing-bar"] [data-testid="control-button-skip-back"] svg,
+html.spicekit-on [data-testid="now-playing-bar"] [data-testid="control-button-skip-forward"] svg,
+html.spicekit-on [data-testid="now-playing-bar"] [data-testid="control-button-repeat"] svg,
+html.spicekit-on [data-testid="now-playing-bar"] [data-testid="lyrics-button"] svg,
+html.spicekit-on [data-testid="now-playing-bar"] [data-testid="control-button-queue"] svg,
+html.spicekit-on [data-testid="now-playing-bar"] button[aria-describedby*="connect"] svg,
+html.spicekit-on [data-testid="now-playing-bar"] button[aria-label*="Connect"] svg,
+html.spicekit-on [data-testid="now-playing-bar"] [data-testid="pip-toggle-button"] svg {
+  width: 18px !important;
+  height: 18px !important;
+}
+html.spicekit-on [data-testid="now-playing-bar"] button[aria-label*="Shuffle"] {
+  position: relative !important;
+  left: 0.5px !important;
+}
+html.spicekit-on [data-testid="now-playing-bar"] [data-testid="control-button-repeat"] {
+  position: relative !important;
+  left: 0 !important;
+}
+html.spicekit-on [data-testid="now-playing-bar"] [data-testid="control-button-skip-back"] svg,
+html.spicekit-on [data-testid="now-playing-bar"] [data-testid="control-button-skip-forward"] svg,
+html.spicekit-on [data-testid="now-playing-bar"] button[aria-label*="Shuffle"] svg,
+html.spicekit-on [data-testid="now-playing-bar"] [data-testid="control-button-repeat"] svg {
+  transform: translateY(2px) !important;
+}
+html.spicekit-on [data-testid="now-playing-bar"] [data-testid="control-button-skip-back"] svg {
+  transform: translate(1px, 2px) !important;
+}
+html.spicekit-on [data-testid="now-playing-bar"] [data-testid="lyrics-button"] svg,
+html.spicekit-on [data-testid="now-playing-bar"] [data-testid="control-button-queue"] svg,
+html.spicekit-on [data-testid="now-playing-bar"] button[aria-describedby*="connect"] svg,
+html.spicekit-on [data-testid="now-playing-bar"] button[aria-label*="Connect"] svg,
+html.spicekit-on [data-testid="now-playing-bar"] [data-testid="pip-toggle-button"] svg {
+  transform: translateY(0.5px) !important;
+}
+html.spicekit-on [data-testid="lyrics-button"] {
+  position: relative !important;
+  left: -9.5px !important;
+}
+html.spicekit-on [data-testid="control-button-queue"] {
+  position: relative !important;
+  left: -7.5px !important;
+}
+html.spicekit-on [data-testid="now-playing-bar"] button[aria-describedby*="connect"],
+html.spicekit-on [data-testid="now-playing-bar"] button[aria-label*="Connect"] {
+  position: relative !important;
+  left: -5px !important;
+}
+html.spicekit-on [data-testid="now-playing-bar"] [data-testid="volume-bar-toggle-mute-button"] {
+  position: relative !important;
+  left: -2px !important;
 }
 html.spicekit-on [data-testid="now-playing-bar"] [data-testid="playback-position"],
 html.spicekit-on [data-testid="now-playing-bar"] [data-testid="playback-duration"] {
