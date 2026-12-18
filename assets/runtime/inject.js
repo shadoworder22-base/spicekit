@@ -263,7 +263,7 @@
   let lastRaw = null;
   let trackTimer = null;
 
-  api.version = '0.26.0';
+  api.version = '0.26.1';
   api.catalog = catalog;
 
   /* ---------- toast ---------- */
@@ -2128,8 +2128,6 @@
     }
 
     const volumeBar = host.querySelector('[data-testid="volume-bar"]');
-    const volumeSlider = volumeBar ? visibleRect(volumeBar.querySelector('[data-testid="progress-bar-background"]')) : null;
-    const volumePill = volumeBar ? visibleRect(volumeBar.querySelector('[data-testid="progress-bar"]')) : null;
     let actionsLeft = Infinity;
     let rightSection = null;
     if (volumeBar) {
@@ -2235,31 +2233,6 @@
       }
     }
 
-    // Mini echo sitting on the top edge of the volume pill.
-    const volumeTrack = volumeSlider || volumePill;
-    if (volumeTrack) {
-      const slider = local(volumeTrack);
-      const miniBase = Math.round(slider.t - 1);
-      const miniMax = Math.min(38, Math.max(14, miniBase + 1));
-      const miniX0 = slider.l + 2;
-      const miniX1 = Math.min(slider.r + 1, w - 8);
-      if (miniX1 - miniX0 >= 36 && miniMax >= 10) {
-        paintCluster({
-          x0: miniX0,
-          x1: miniX1,
-          baseY: miniBase,
-          maxH: miniMax,
-          env: waveEnvMini,
-          heat: function () { return 0.2; },
-          seed: 3,
-          pitch: 5.02,
-          barW: 1.9,
-          peakX: 0.6,
-          minWidth: 36,
-          mini: true,
-        });
-      }
-    }
     ctx.shadowBlur = 0;
     ctx.globalAlpha = 1;
   }

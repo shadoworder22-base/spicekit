@@ -367,7 +367,7 @@ same styling:
   or run `node bin/spicekit.js apply --theme tribal-chief` (then restart
   Spotify).
 - **Standalone Spicetify theme** — the ready-to-install ZIP
-  `.zip/TribalChief-Spotify-Node18.zip` (version 1.1.2), with editable source
+  `.zip/TribalChief-Spotify-Node18.zip` (version 1.1.3), with editable source
   and an Italian README inside (`TribalChief/README.md`).
 
 What the theme changes: off-white text on near-black panels, a printed Roman
@@ -375,12 +375,13 @@ Reigns portrait on the Library panel (with the library rows scrolling over it),
 an engraved tribal band in the main panel, crimson streaks across the top bar,
 a warm near-black player bar, neutral charcoal chips, and a decorative red
 player wave (left and right clusters plus a small echo above the volume slider).
-The 0.26.0 polish refines the volume pill and sliders (darker rounded pill,
-white-hot fills with pink edges and red glow, charcoal remainder, matching
-handle), the transport button sizes and spacing, right-side icon spacing and
-brightness, and a crisper volume echo. The 0.25.0 polish matched the wave
-silhouettes, reflections and glow, the volume echo and the portrait
-ember/smoke lighting closer to the reference layout.
+The 0.26.1 polish keeps the progress slider (charcoal remainder, white-hot
+core with pink edges and red glow, matching handle), the transport button sizes
+and spacing, and right-side icon spacing and brightness, while restoring
+Spotify's native volume slider and removing the decorative echo above it. The
+0.26.0 release introduced the slider and icon polish; 0.25.0 matched the wave
+silhouettes, reflections and glow and the portrait ember/smoke lighting
+closer to the reference layout.
 No screenshot or external artwork is shipped: the portrait, tribal band, smoke
 and streaks are all embedded assets.
 
@@ -463,7 +464,7 @@ Drop a `.js` file into `assets/extensions/`. It runs after `inject.js`, so
 ## Runtime API (`window.SpiceKit`)
 
 ```js
-SpiceKit.version                 // "0.26.0"
+SpiceKit.version                 // "0.26.1"
 SpiceKit.catalog                 // { activeTheme, themes[], extensions[] }
 
 // lifecycle
