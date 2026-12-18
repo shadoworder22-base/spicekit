@@ -358,7 +358,7 @@ same styling:
   or run `node bin/spicekit.js apply --theme tribal-chief` (then restart
   Spotify).
 - **Standalone Spicetify theme** — the ready-to-install ZIP
-  `.zip/TribalChief-Spotify-Node18.zip` (version 1.1.0), with editable source
+  `.zip/TribalChief-Spotify-Node18.zip` (version 1.1.1), with editable source
   and an Italian README inside (`TribalChief/README.md`).
 
 What the theme changes: off-white text on near-black panels, a printed Roman
@@ -366,6 +366,9 @@ Reigns portrait on the Library panel (with the library rows scrolling over it),
 an engraved tribal band in the main panel, crimson streaks across the top bar,
 a warm near-black player bar, neutral charcoal chips, and a decorative red
 player wave (left and right clusters plus a small echo above the volume slider).
+The 0.25.0 polish matches the wave silhouettes, reflections and glow, the
+volume echo and the portrait ember/smoke lighting closer to the reference
+layout.
 No screenshot or external artwork is shipped: the portrait, tribal band, smoke
 and streaks are all embedded assets.
 
@@ -448,7 +451,7 @@ Drop a `.js` file into `assets/extensions/`. It runs after `inject.js`, so
 ## Runtime API (`window.SpiceKit`)
 
 ```js
-SpiceKit.version                 // "0.24.2"
+SpiceKit.version                 // "0.25.0"
 SpiceKit.catalog                 // { activeTheme, themes[], extensions[] }
 
 // lifecycle

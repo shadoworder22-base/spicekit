@@ -263,7 +263,7 @@
   let lastRaw = null;
   let trackTimer = null;
 
-  api.version = '0.24.2';
+  api.version = '0.25.0';
   api.catalog = catalog;
 
   /* ---------- toast ---------- */
@@ -1643,45 +1643,80 @@
     return v - Math.floor(v);
   }
 
-  // Decorative peak envelopes modelled after the reference layout:
-  // left cluster  = low pink hill, tall main peak with a right shoulder,
-  //                 saddle, then a smaller silver hill;
-  // right cluster = long low lead-in, rising run, sharp main peak, bright
-  //                 shoulder and a tapering silver tail;
-  // mini echo     = small lead-in hills with two little peaks over the volume slider.
+  // Smooth cosine interpolation of a hand-tuned envelope table. The tables
+  // trace the reference silhouette (heights measured at the reference width,
+  // normalised to the tallest bar of each cluster) so the clusters keep the
+  // same peaks, saddles and tails at any bar width.
+  function waveProfile(p, pts) {
+    if (p <= pts[0][0]) return pts[0][1];
+    for (let i = 1; i < pts.length; i++) {
+      if (p <= pts[i][0]) {
+        const a = pts[i - 1];
+        const b = pts[i];
+        let u = (p - a[0]) / Math.max(1e-6, b[0] - a[0]);
+        u = u * u * (3 - 2 * u);
+        return a[1] + (b[1] - a[1]) * u;
+      }
+    }
+    return pts[pts.length - 1][1];
+  }
+
+  // Left cluster: low lead-in hill (peaks around 0.13), saddle, sharp twin-tip
+  // summit at 0.455-0.477 (two adjacent tall bars), short red shoulder, bright
+  // white shoulder at 0.59-0.65, tiny saddle, silver second hill peaking at
+  // 0.84-0.86 and a fading tail. Values are target heights normalised to 44px,
+  // one point every bar of the 45-bar reference cluster.
+  const WAVE_PROFILE_LEFT = [
+    [0.0000, 0.020], [0.0227, 0.025], [0.0455, 0.045], [0.0682, 0.065],
+    [0.0909, 0.118], [0.1136, 0.135], [0.1364, 0.152], [0.1591, 0.135],
+    [0.1818, 0.118], [0.2045, 0.095], [0.2273, 0.068], [0.2500, 0.060],
+    [0.2727, 0.045], [0.2955, 0.075], [0.3182, 0.125], [0.3409, 0.230],
+    [0.3636, 0.410], [0.3864, 0.450], [0.4091, 0.590], [0.4318, 0.730],
+    [0.4545, 0.985], [0.4773, 1.000], [0.5000, 0.700], [0.5227, 0.550],
+    [0.5455, 0.570], [0.5682, 0.410], [0.5909, 0.315], [0.6136, 0.380],
+    [0.6364, 0.240], [0.6591, 0.165], [0.6818, 0.105], [0.7045, 0.085],
+    [0.7273, 0.060], [0.7500, 0.060], [0.7727, 0.270], [0.7955, 0.430],
+    [0.8182, 0.570], [0.8409, 0.590], [0.8636, 0.570], [0.8864, 0.455],
+    [0.9091, 0.360], [0.9318, 0.320], [0.9545, 0.270], [0.9773, 0.230],
+    [1.0000, 0.205],
+  ];
+
+  // Right cluster: low silver lead-in, white hill at 0.18, dip, then the
+  // crimson climb to a sharp peak at 0.487, shoulder and a long low tail.
+  // One point per bar of the 40-bar reference cluster (heights / 44px).
+  const WAVE_PROFILE_RIGHT = [
+    [0.0000, 0.023], [0.0256, 0.068], [0.0513, 0.091], [0.0769, 0.114],
+    [0.1026, 0.114], [0.1282, 0.114], [0.1538, 0.273], [0.1795, 0.341],
+    [0.2051, 0.273], [0.2308, 0.205], [0.2564, 0.114], [0.2821, 0.114],
+    [0.3077, 0.205], [0.3333, 0.295], [0.3590, 0.409], [0.3846, 0.477],
+    [0.4103, 0.568], [0.4359, 0.591], [0.4615, 0.818], [0.4872, 1.000],
+    [0.5128, 0.886], [0.5385, 0.545], [0.5641, 0.477], [0.5897, 0.591],
+    [0.6154, 0.432], [0.6410, 0.409], [0.6667, 0.273], [0.6923, 0.182],
+    [0.7179, 0.205], [0.7436, 0.182], [0.7692, 0.159], [0.7949, 0.182],
+    [0.8205, 0.227], [0.8462, 0.273], [0.8718, 0.250], [0.8974, 0.182],
+    [0.9231, 0.136], [0.9487, 0.091], [0.9744, 0.068], [1.0000, 0.023],
+  ];
+
+  // Mini echo: small lead-in wave, sharp peak at 0.60, empty slot (notch) at
+  // 0.65, second shorter peak at 0.80 and a short tapering tail.
+  const WAVE_PROFILE_MINI = [
+    [0.00, 0.18], [0.05, 0.21], [0.10, 0.24], [0.15, 0.30], [0.20, 0.35],
+    [0.25, 0.27], [0.30, 0.27], [0.35, 0.32], [0.40, 0.44], [0.45, 0.50],
+    [0.50, 0.65], [0.55, 0.85], [0.60, 1.00], [0.65, 0.02], [0.70, 0.50],
+    [0.75, 0.59], [0.80, 0.76], [0.85, 0.50], [0.90, 0.35], [0.95, 0.29],
+    [1.00, 0.24],
+  ];
+
   function waveEnvLeft(p) {
-    const e =
-      0.26 * waveGaussA(p, 0.152, 0.062, 0.06) +
-      0.22 * waveGaussA(p, 0.275, 0.055, 0.055) +
-      0.98 * waveGaussA(p, 0.497, 0.07, 0.045) +
-      0.36 * waveGaussA(p, 0.63, 0.05, 0.05) +
-      0.6 * waveGaussA(p, 0.845, 0.045, 0.07);
-    return Math.min(1, e) * waveTaper(p);
+    return Math.max(0, Math.min(1, waveProfile(p, WAVE_PROFILE_LEFT)));
   }
 
   function waveEnvRight(p) {
-    const e =
-      0.13 * waveGaussA(p, 0.15, 0.075, 0.06) +
-      0.16 * waveGaussA(p, 0.3, 0.06, 0.05) +
-      0.34 * waveGaussA(p, 0.44, 0.06, 0.04) +
-      0.22 * waveGaussA(p, 0.53, 0.025, 0.025) +
-      1.0 * waveGaussA(p, 0.55, 0.028, 0.024) +
-      0.5 * waveGaussA(p, 0.625, 0.028, 0.034) +
-      0.24 * waveGaussA(p, 0.75, 0.06, 0.06) +
-      0.12 * waveGaussA(p, 0.88, 0.06, 0.07);
-    return Math.min(1, e) * waveTaper(p);
+    return Math.max(0, Math.min(1, waveProfile(p, WAVE_PROFILE_RIGHT)));
   }
 
   function waveEnvMini(p) {
-    const e =
-      0.16 * waveGaussA(p, 0.11, 0.08, 0.07) +
-      0.22 * waveGaussA(p, 0.28, 0.06, 0.05) +
-      0.2 * waveGaussA(p, 0.41, 0.04, 0.035) +
-      0.34 * waveGaussA(p, 0.51, 0.03, 0.025) +
-      1.0 * waveGaussA(p, 0.655, 0.08, 0.07) +
-      0.36 * waveGaussA(p, 0.80, 0.05, 0.055) +
-      0.15 * waveGaussA(p, 0.93, 0.05, 0.05);
-    return Math.min(1, e) * waveTaper(p);
+    return Math.max(0, Math.min(1, waveProfile(p, WAVE_PROFILE_MINI)));
   }
 
   function waveRoundedBar(ctx, x, top, width, height, r) {
@@ -1730,7 +1765,7 @@
     const host = waveHost();
     if (!host) return;
     const barRect = host.getBoundingClientRect();
-    const baseY = Math.round(h * 0.605);
+    const baseY = Math.round(h * 0.596);
 
     function visibleRect(el) {
       if (!el) return null;
@@ -1752,7 +1787,9 @@
       belowObstacles.push({
         l: r.left - barRect.left,
         r: r.right - barRect.left,
-        t: r.top - barRect.top,
+        // Timestamp labels have a tall line box around the glyphs; trim a few
+        // pixels off the top so reflections still trail right up to the text.
+        t: r.top - barRect.top + (sel === '[data-testid="progress-bar"]' ? 0 : 3),
       });
     });
 
@@ -1770,7 +1807,7 @@
     function paintCluster(o) {
       const width = o.x1 - o.x0;
       // Never let the requested peak poke above the top margin of the bar.
-      const effH = Math.min(o.maxH, o.baseY - 6);
+      const effH = Math.min(o.maxH, o.baseY - (o.mini ? -4 : 3));
       if (width < o.minWidth || effH < 4) return;
       const pitch = o.pitch;
       const barW = o.barW;
@@ -1782,25 +1819,24 @@
       const envs = new Array(count);
       const heats = new Array(count);
       const scale = o.mini
-        ? 0.72 + 0.28 * volume
+        ? 0.88 + 0.12 * volume
         : 0.92 + 0.08 * volume;
       const breath = 0.95 + (live ? 0.05 * Math.sin(t * 1.7 + o.seed * 1.9) : 0.02) + burst * 0.1;
       for (let i = 0; i < count; i++) {
         const p = count > 1 ? i / (count - 1) : 0.5;
         const env = o.env(p);
         const hsh = waveHash(i * 1.37 + o.seed * 3.1);
-        let vary = 0.78 + 0.22 * hsh;
-        if (hsh > 0.9) vary *= 1.05;
+        let vary = 0.94 + 0.06 * hsh;
         if (live) {
           const speed = 2.8 + (i % 5) * 0.42 + o.seed * 0.15;
           const wob = 0.5 + 0.5 * Math.sin(t * speed + i * 0.71 + o.seed * 2.3 + Math.sin(t * 0.9 + i * 0.19));
           vary *= 0.87 + 0.13 * wob;
         }
         envs[i] = env;
-        heats[i] = Math.max(0, Math.min(1, (o.heat ? o.heat(p) : 0.25) + (hsh - 0.5) * 0.3));
-        let hgt = (o.mini ? 5 : 2) + env * effH * vary * scale * breath;
-        if (env < 0.015) hgt = o.mini ? 4 : 1.2;
-        heights[i] = Math.max(o.mini ? 4 : 1.2, Math.min(effH + (o.mini ? 5 : 1), hgt));
+        heats[i] = Math.max(0, Math.min(1, (o.heat ? o.heat(p) : 0.25) + (hsh - 0.5) * 0.26));
+        let hgt = (o.mini ? 1.5 : 1.2) + env * effH * vary * scale * breath;
+        if (env < 0.015) hgt = o.mini ? 1.4 : 1.1;
+        heights[i] = Math.max(o.mini ? 1.2 : 1.0, Math.min(effH + (o.mini ? 2 : 1), hgt));
       }
 
       const xPeak = o.x0 + width * o.peakX;
@@ -1810,22 +1846,40 @@
       ctx.save();
       ctx.translate(xPeak, o.baseY + 1);
       ctx.scale(1, 0.3);
-      const bloomR = Math.max(effH * 2.05, width * 0.46);
+      const bloomR = Math.max(effH * 2.2, width * 0.5);
       const bloom = ctx.createRadialGradient(0, 0, 0, 0, 0, bloomR);
-      bloom.addColorStop(0, 'rgba(255, 24, 46, ' + (o.mini ? 0.22 : 0.56) * glow + ')');
-      bloom.addColorStop(0.45, 'rgba(255, 20, 44, ' + (o.mini ? 0.1 : 0.26) * glow + ')');
-      bloom.addColorStop(1, 'rgba(255, 24, 53, 0)');
+      bloom.addColorStop(0, 'rgba(255, 110, 126, ' + (o.mini ? 0.08 : 0.52) * glow + ')');
+      bloom.addColorStop(0.42, 'rgba(255, 58, 78, ' + (o.mini ? 0.035 : 0.25) * glow + ')');
+      bloom.addColorStop(1, 'rgba(255, 36, 56, 0)');
       ctx.fillStyle = bloom;
       ctx.beginPath();
       ctx.arc(0, 0, bloomR, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
 
+      // 1a) Cool grey haze under the neutral (silver/white) hill so the floor
+      //     glow stays two-toned like the reference, not all magenta.
+      if (!o.mini && o.coolX) {
+        ctx.save();
+        ctx.translate(o.x0 + width * o.coolX, o.baseY + 1);
+        ctx.scale(1, 0.32);
+        const coolR = Math.max(effH * 1.55, width * 0.32);
+        const cool = ctx.createRadialGradient(0, 0, 0, 0, 0, coolR);
+        cool.addColorStop(0, 'rgba(216, 218, 226, ' + (0.28 * glow) + ')');
+        cool.addColorStop(0.45, 'rgba(176, 178, 188, ' + (0.14 * glow) + ')');
+        cool.addColorStop(1, 'rgba(170, 172, 180, 0)');
+        ctx.fillStyle = cool;
+        ctx.beginPath();
+        ctx.arc(0, 0, coolR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
       // 1b) Slanted crimson light beam trailing off the right cluster, like a
       //     reflected stage light skimming off the floor of the player bar.
       if (!o.mini && o.flare) {
         const bx0 = o.x0 + width * 0.83;
-        const bx1 = Math.min(w - 4, bx0 + 176);
+        const bx1 = Math.min(w - 4, bx0 + 208);
         const len = bx1 - bx0;
         if (len > 40) {
           ctx.save();
@@ -1833,57 +1887,64 @@
           ctx.rotate(0.1);
           const beam = ctx.createLinearGradient(0, 0, len, 0);
           beam.addColorStop(0, 'rgba(255, 28, 48, 0)');
-          beam.addColorStop(0.16, 'rgba(255, 30, 50, ' + (0.42 * glow) + ')');
-          beam.addColorStop(0.5, 'rgba(255, 40, 58, ' + (0.28 * glow) + ')');
-          beam.addColorStop(0.82, 'rgba(228, 18, 36, ' + (0.15 * glow) + ')');
+          beam.addColorStop(0.16, 'rgba(255, 30, 50, ' + (0.5 * glow) + ')');
+          beam.addColorStop(0.5, 'rgba(255, 40, 58, ' + (0.34 * glow) + ')');
+          beam.addColorStop(0.82, 'rgba(228, 18, 36, ' + (0.18 * glow) + ')');
           beam.addColorStop(1, 'rgba(200, 12, 28, 0)');
           ctx.fillStyle = beam;
-          ctx.shadowColor = 'rgba(255, 24, 53, 0.55)';
-          ctx.shadowBlur = 6;
+          ctx.shadowColor = 'rgba(255, 24, 53, 0.68)';
+          ctx.shadowBlur = 9;
           ctx.fillRect(0, -3.5, len, 7);
-          ctx.shadowBlur = 3;
+          ctx.shadowBlur = 4;
           const ray = ctx.createLinearGradient(0, 0, len, 0);
           ray.addColorStop(0, 'rgba(255, 48, 64, 0)');
-          ray.addColorStop(0.22, 'rgba(255, 84, 96, ' + (0.82 * glow) + ')');
-          ray.addColorStop(0.72, 'rgba(255, 44, 62, ' + (0.5 * glow) + ')');
+          ray.addColorStop(0.22, 'rgba(255, 96, 106, ' + (0.76 * glow) + ')');
+          ray.addColorStop(0.72, 'rgba(255, 52, 68, ' + (0.5 * glow) + ')');
           ray.addColorStop(1, 'rgba(220, 16, 34, 0)');
           ctx.fillStyle = ray;
-          ctx.globalAlpha = 0.92;
-          ctx.fillRect(6, -8, len - 20, 1.8);
-          ctx.fillRect(0, 4, len - 14, 1.6);
           ctx.globalAlpha = 0.66;
+          ctx.fillRect(6, -8, len - 20, 1.4);
+          ctx.fillRect(0, 4, len - 14, 1.2);
+          ctx.globalAlpha = 0.4;
           ctx.rotate(-0.075);
           const ray2 = ctx.createLinearGradient(0, 0, len, 0);
           ray2.addColorStop(0, 'rgba(255, 60, 74, 0)');
-          ray2.addColorStop(0.3, 'rgba(255, 78, 92, ' + (0.6 * glow) + ')');
+          ray2.addColorStop(0.3, 'rgba(255, 84, 98, ' + (0.56 * glow) + ')');
           ray2.addColorStop(1, 'rgba(220, 16, 34, 0)');
           ctx.fillStyle = ray2;
           ctx.fillRect(12, 1, len - 34, 1.4);
           const flareX = len * 0.58;
-          const flare = ctx.createRadialGradient(flareX, 1, 0, flareX, 1, 13);
-          flare.addColorStop(0, 'rgba(255, 140, 146, ' + (0.8 * glow) + ')');
-          flare.addColorStop(0.4, 'rgba(255, 40, 60, ' + (0.38 * glow) + ')');
+          const flare = ctx.createRadialGradient(flareX, 1, 0, flareX, 1, 14);
+          flare.addColorStop(0, 'rgba(255, 150, 154, ' + (0.95 * glow) + ')');
+          flare.addColorStop(0.4, 'rgba(255, 44, 64, ' + (0.48 * glow) + ')');
           flare.addColorStop(1, 'rgba(255, 24, 53, 0)');
           ctx.fillStyle = flare;
-          ctx.fillRect(flareX - 13, -12, 26, 26);
+          ctx.fillRect(flareX - 14, -12, 28, 28);
           ctx.restore();
           ctx.globalAlpha = 1;
         }
       }
 
-      // 2) Fading mirrored reflections below the floor line.
-      const reflMax = o.mini ? 6 : 20;
+      // 2) Fading mirrored reflections below the floor line. Red bars mirror in
+      //    warm crimson and "silver" bars in cool grey, like the reference.
+      const reflMax = o.mini ? 5 : 20;
       const reflGradRed = ctx.createLinearGradient(0, o.baseY + 1, 0, o.baseY + 1 + reflMax);
-      reflGradRed.addColorStop(0, 'rgba(255, 116, 120, 0.72)');
-      reflGradRed.addColorStop(0.32, 'rgba(226, 64, 74, 0.48)');
-      reflGradRed.addColorStop(0.68, 'rgba(176, 34, 46, 0.22)');
-      reflGradRed.addColorStop(1, 'rgba(255, 24, 53, 0)');
+      reflGradRed.addColorStop(0, 'rgba(252, 152, 160, 0.58)');
+      reflGradRed.addColorStop(0.24, 'rgba(218, 96, 108, 0.42)');
+      reflGradRed.addColorStop(0.62, 'rgba(154, 42, 56, 0.22)');
+      reflGradRed.addColorStop(1, 'rgba(150, 20, 36, 0)');
+      const reflGradSilver = ctx.createLinearGradient(0, o.baseY + 1, 0, o.baseY + 1 + reflMax);
+      reflGradSilver.addColorStop(0, 'rgba(218, 218, 224, 0.54)');
+      reflGradSilver.addColorStop(0.28, 'rgba(176, 176, 184, 0.36)');
+      reflGradSilver.addColorStop(0.66, 'rgba(124, 124, 132, 0.19)');
+      reflGradSilver.addColorStop(1, 'rgba(190, 190, 196, 0)');
       ctx.save();
+      ctx.shadowBlur = o.mini ? 1.5 : 3;
       for (let i = 0; i < count; i++) {
         const env = envs[i];
         if (env < 0.04) continue;
         const x = xStart + i * step + (step - barW) / 2;
-        let depth = Math.min(reflMax, (o.mini ? 2.5 : 4) + heights[i] * (o.mini ? 0.12 : 0.38));
+        let depth = Math.min(reflMax, (o.mini ? 1 : 2) + heights[i] * (o.mini ? 0.09 : 0.43));
         let limit = depth;
         for (let oi = 0; oi < belowObstacles.length; oi++) {
           const ob = belowObstacles[oi];
@@ -1892,35 +1953,44 @@
           }
         }
         if (limit < 0.6) continue;
-        ctx.fillStyle = reflGradRed;
-        ctx.globalAlpha = Math.min(1, 0.2 + env * 0.95);
-        ctx.fillRect(x, o.baseY + 1, barW, limit);
+        const reflSilver = heats[i] > 0.5;
+        ctx.fillStyle = reflSilver ? reflGradSilver : reflGradRed;
+        ctx.shadowColor = reflSilver ? 'rgba(200, 200, 208, 0.55)' : 'rgba(248, 86, 100, 0.62)';
+        ctx.globalAlpha = Math.min(1, 0.24 + env * 0.7);
+        ctx.fillRect(x - 0.5, o.baseY + 1, barW + 1, limit);
       }
       ctx.restore();
       ctx.globalAlpha = 1;
 
-      // 3) Red bloom bars behind the crisp bars.
-      const halo = ctx.createLinearGradient(0, o.baseY - effH - 2, 0, o.baseY);
-      halo.addColorStop(0, 'rgba(255, 96, 110, 0.6)');
-      halo.addColorStop(0.5, 'rgba(255, 34, 60, 0.52)');
-      halo.addColorStop(1, 'rgba(220, 18, 42, 0.34)');
+      // 3) Soft bloom bars behind the crisp bars (red glow under red bars,
+      //    neutral haze under silver/white bars).
+      const haloRed = ctx.createLinearGradient(0, o.baseY - effH - 2, 0, o.baseY);
+      haloRed.addColorStop(0, 'rgba(255, 76, 92, 0.62)');
+      haloRed.addColorStop(0.5, 'rgba(255, 24, 52, 0.5)');
+      haloRed.addColorStop(1, 'rgba(196, 12, 34, 0.32)');
+      const haloSilver = ctx.createLinearGradient(0, o.baseY - effH - 2, 0, o.baseY);
+      haloSilver.addColorStop(0, 'rgba(236, 236, 240, 0.44)');
+      haloSilver.addColorStop(0.5, 'rgba(184, 184, 190, 0.3)');
+      haloSilver.addColorStop(1, 'rgba(118, 118, 124, 0.18)');
       ctx.save();
-      ctx.fillStyle = halo;
-      ctx.shadowColor = 'rgba(255, 24, 53, 0.95)';
-      ctx.shadowBlur = (o.mini ? 5 : 11) + burst * 6;
+      ctx.shadowBlur = (o.mini ? 3 : 9) + burst * 5;
       for (let i = 0; i < count; i++) {
         const env = envs[i];
         if (env < 0.02) continue;
         const x = xStart + i * step + (step - barW) / 2;
-        ctx.globalAlpha = Math.min(1, 0.16 + env * 0.64) * (heats[i] > 0.5 ? 0.6 : 1);
+        const silver = heats[i] > 0.5;
+        ctx.fillStyle = silver ? haloSilver : haloRed;
+        ctx.shadowColor = silver ? 'rgba(210, 210, 216, 0.58)' : 'rgba(255, 22, 44, 0.88)';
+        ctx.globalAlpha = Math.min(1, (o.mini ? 0.1 + env * 0.3 : 0.16 + env * 0.58));
         waveRoundedBar(ctx, x - 0.5, o.baseY - heights[i], barW + 1, heights[i], (barW + 1) / 2);
       }
       ctx.restore();
       ctx.globalAlpha = 1;
 
       // 4) Main bars. Each bar gets its own vertical gradient keyed to its own
-      //    height: saturated red at the tip, warming to a pale white-hot base.
-      //    "Silver" bars use a neutral grey-white ramp for the lead-in hills.
+      //    height: soft crimson at the tip, warming to a pale pink/white base.
+      //    White/silver bars use a neutral grey-white ramp for the shoulders
+      //    and the second hills. Mini echo bars use deep red with a dark base.
       const gradCache = new Map();
       function barPaint(kind, hgt) {
         const key = kind + ':' + Math.round(hgt * 2);
@@ -1928,27 +1998,39 @@
         if (g) return g;
         const top = o.baseY - hgt;
         g = ctx.createLinearGradient(0, top, 0, o.baseY);
-        if (kind === 'silver') {
-          g.addColorStop(0, 'rgba(188, 182, 188, 0.95)');
-          g.addColorStop(0.34, 'rgba(216, 210, 216, 0.95)');
-          g.addColorStop(0.7, 'rgba(240, 235, 240, 0.97)');
-          g.addColorStop(1, 'rgba(254, 251, 253, 0.98)');
-        } else if (kind === 'silverDim') {
-          g.addColorStop(0, 'rgba(116, 112, 117, 0.92)');
-          g.addColorStop(0.38, 'rgba(166, 160, 166, 0.92)');
-          g.addColorStop(0.74, 'rgba(208, 202, 208, 0.95)');
-          g.addColorStop(1, 'rgba(240, 235, 239, 0.96)');
+        if (kind === 'white') {
+          g.addColorStop(0, 'rgba(232, 232, 234, 0.96)');
+          g.addColorStop(0.18, 'rgba(250, 250, 250, 0.99)');
+          g.addColorStop(0.6, 'rgba(249, 248, 248, 1)');
+          g.addColorStop(1, 'rgba(254, 254, 254, 1)');
+        } else if (kind === 'silver') {
+          g.addColorStop(0, 'rgba(176, 176, 178, 0.95)');
+          g.addColorStop(0.25, 'rgba(194, 194, 196, 0.97)');
+          g.addColorStop(0.6, 'rgba(208, 208, 210, 0.98)');
+          g.addColorStop(1, 'rgba(228, 228, 230, 0.99)');
         } else if (kind === 'mini') {
-          g.addColorStop(0, 'rgba(204, 38, 54, 0.98)');
-          g.addColorStop(0.34, 'rgba(222, 52, 66, 0.98)');
-          g.addColorStop(0.68, 'rgba(238, 80, 92, 0.97)');
-          g.addColorStop(1, 'rgba(255, 146, 152, 0.97)');
+          g.addColorStop(0, 'rgba(244, 62, 68, 0.98)');
+          g.addColorStop(0.18, 'rgba(240, 56, 64, 0.98)');
+          g.addColorStop(0.5, 'rgba(234, 52, 62, 0.98)');
+          g.addColorStop(0.75, 'rgba(224, 48, 60, 0.98)');
+          g.addColorStop(0.88, 'rgba(186, 38, 50, 0.96)');
+          g.addColorStop(1, 'rgba(128, 26, 36, 0.94)');
         } else {
-          g.addColorStop(0, 'rgba(224, 54, 72, 0.98)');
-          g.addColorStop(0.34, 'rgba(240, 78, 94, 0.98)');
-          g.addColorStop(0.68, 'rgba(238, 86, 102, 0.97)');
-          g.addColorStop(0.88, 'rgba(250, 150, 158, 0.98)');
-          g.addColorStop(1, 'rgba(255, 202, 206, 0.98)');
+          // Short bars lean toward pastel pink; tall bars keep the deep red tip.
+          const lite = Math.max(0, Math.min(1, (17 - hgt) / 12)) * 0.78;
+          const m = function (r, gc, b, a) {
+            return 'rgba(' + Math.round(r + (253 - r) * lite) + ',' +
+              Math.round(gc + (140 - gc) * lite) + ',' +
+              Math.round(b + (148 - b) * lite) + ',' + a + ')';
+          };
+          g.addColorStop(0, m(250, 90, 100, 0.99));
+          g.addColorStop(0.22, m(250, 104, 114, 0.99));
+          g.addColorStop(0.48, m(248, 118, 128, 0.99));
+          g.addColorStop(0.64, m(251, 162, 168, 0.99));
+          g.addColorStop(0.76, m(253, 196, 199, 0.99));
+          g.addColorStop(0.86, m(252, 222, 225, 0.99));
+          g.addColorStop(0.94, m(250, 238, 241, 1));
+          g.addColorStop(1, m(253, 248, 249, 1));
         }
         gradCache.set(key, g);
         return g;
@@ -1957,27 +2039,20 @@
       for (let i = 0; i < count; i++) {
         const env = envs[i];
         const hgt = heights[i];
+        const p = count > 1 ? i / (count - 1) : 0.5;
         const x = xStart + i * step + (step - barW) / 2;
-        const fade = Math.min(1, env * 3.4);
-        const kind = heats[i] > 0.56 ? 'silver' : (heats[i] > 0.5 ? 'silverDim' : (o.mini ? 'mini' : 'red'));
+        const fade = Math.min(1, env * 14);
+        const tail = o.tailFade ? o.tailFade(p) : 1;
+        const kind = o.mini ? 'mini' : (heats[i] > 0.8 ? 'white' : (heats[i] > 0.5 ? 'silver' : 'red'));
         ctx.fillStyle = barPaint(kind, hgt);
-        ctx.globalAlpha = 0.45 + 0.55 * fade;
+        ctx.shadowColor = kind === 'red' || kind === 'mini' ? 'rgba(255, 34, 50, 0.9)' : 'rgba(228, 228, 234, 0.6)';
+        ctx.shadowBlur = kind === 'mini' ? 3 : 5;
+        if (kind === 'mini') {
+          ctx.globalAlpha = 0.72 + 0.28 * (0.45 * waveHash(i * 1.91 + o.seed * 4.7) + 0.55 * env);
+        } else {
+          ctx.globalAlpha = Math.min(1, 0.14 + 0.86 * fade) * tail;
+        }
         waveRoundedBar(ctx, x, o.baseY - hgt, barW, hgt, barW / 2);
-      }
-      ctx.restore();
-      ctx.globalAlpha = 1;
-
-      // 5) Tiny white-hot glint at the base of the tall red bars.
-      ctx.save();
-      ctx.fillStyle = 'rgba(255, 250, 250, 0.9)';
-      for (let i = 0; i < count; i++) {
-        const env = envs[i];
-        const hgt = heights[i];
-        if (heats[i] > 0.5 || env < 0.42 || hgt < effH * 0.42) continue;
-        const x = xStart + i * step + (step - barW) / 2;
-        const capH = Math.min(o.mini ? 2 : 4.5, hgt * 0.2);
-        ctx.globalAlpha = Math.min(1, (env - 0.32) * 1.2);
-        waveRoundedBar(ctx, x + 0.2, o.baseY - capH, Math.max(1, barW - 0.4), capH, barW / 2);
       }
       ctx.restore();
       ctx.globalAlpha = 1;
@@ -1986,7 +2061,7 @@
       if (!o.mini) {
         const line = ctx.createLinearGradient(o.x0, 0, o.x1, 0);
         line.addColorStop(0, 'rgba(255, 40, 64, 0)');
-        line.addColorStop(0.5, 'rgba(255, 70, 88, ' + (0.2 * glow) + ')');
+        line.addColorStop(0.5, 'rgba(255, 84, 100, ' + (0.26 * glow) + ')');
         line.addColorStop(1, 'rgba(255, 40, 64, 0)');
         ctx.save();
         ctx.shadowColor = 'rgba(255, 24, 53, 0.7)';
@@ -1998,13 +2073,38 @@
     }
 
     // ---- measure live free space around the controls ----
+    // Clip an element's box to any overflow-hidden ancestors inside the bar
+    // so a long, visually truncated track title does not report its full
+    // untruncated text width and squeeze the waveform out of existence.
+    function clippedRect(el) {
+      const r = el.getBoundingClientRect();
+      let l = r.left;
+      let rr = r.right;
+      let p = el.parentElement;
+      while (p && p !== host) {
+        const cs = getComputedStyle(p);
+        if (cs.overflowX !== 'visible' || cs.overflowY !== 'visible') {
+          const pr = p.getBoundingClientRect();
+          if (pr.width > 0) {
+            l = Math.max(l, pr.left);
+            rr = Math.min(rr, pr.right);
+          }
+        }
+        p = p.parentElement;
+      }
+      if (rr <= l) return null;
+      return { left: l, right: rr, top: r.top, bottom: r.bottom, width: rr - l, height: r.height };
+    }
+
     const local = (r) => r ? { l: r.left - barRect.left, r: r.right - barRect.left, t: r.top - barRect.top } : null;
     const widget = host.querySelector('[data-testid="now-playing-widget-v2"]');
     let contentRight = 0;
     if (widget) {
       widget.querySelectorAll('[data-testid="cover-art-container"], [data-testid="context-item-link"], [data-testid="now-playing-widget-v2-byline"], button').forEach(function (el) {
         const r = visibleRect(el);
-        if (r) contentRight = Math.max(contentRight, r.right);
+        if (!r) return;
+        const cr = clippedRect(el);
+        if (cr) contentRight = Math.max(contentRight, cr.right);
       });
       if (!contentRight) {
         const r = visibleRect(widget);
@@ -2028,6 +2128,7 @@
 
     const volumeBar = host.querySelector('[data-testid="volume-bar"]');
     const volumeSlider = volumeBar ? visibleRect(volumeBar.querySelector('[data-testid="progress-bar-background"]')) : null;
+    const volumePill = volumeBar ? visibleRect(volumeBar.querySelector('[data-testid="progress-bar"]')) : null;
     let actionsLeft = Infinity;
     let rightSection = null;
     if (volumeBar) {
@@ -2052,101 +2153,107 @@
       });
     }
 
-    // "Silver" vs red styling for individual bars, keyed on horizontal position.
-    // Reference: left cluster is red except the white shoulder right of the main
-    // peak and the muted silver second hill; right cluster is silver only on the
-    // low lead-in, then saturated crimson from the peak through the tail.
+    // "White"/"silver" vs red styling for individual bars, keyed on horizontal
+    // position. Left: red through the summit, white shoulder after the drop,
+    // tiny dark saddle, then the muted silver second hill and fading tail.
+    // Right: silver lead-in and white hill, white climb, then crimson peak
+    // and pink/red tail.
     function waveHeatLeft(p) {
-      const rightShoulder = waveGaussA(p, 0.485, 0.028, 0.038);
-      const secondHill = waveSmooth((p - 0.7) / 0.06);
-      return Math.max(0.14, 0.88 * rightShoulder, 0.52 * secondHill);
+      const silverRegion = waveSmooth((p - 0.545) / 0.03);
+      const whiteZone = waveSmooth((p - 0.55) / 0.03) * (1 - waveSmooth((p - 0.70) / 0.03));
+      return Math.max(0.14, 0.62 * silverRegion, 0.95 * whiteZone);
     }
 
     function waveHeatRight(p) {
-      const lead = 1 - waveSmooth((p - 0.38) / 0.06);
-      return 0.12 + 0.68 * lead;
+      const lead = 1 - waveSmooth((p - 0.31) / 0.07);
+      const whiteRise = waveSmooth((p - 0.27) / 0.04) * (1 - waveSmooth((p - 0.465) / 0.02));
+      return Math.max(0.14, 0.62 * lead, 0.95 * whiteRise);
     }
 
     const leftTime = local(visibleRect(host.querySelector('[data-testid="playback-position"]')));
     const controlsCenter = controlsLeft && controlsRight ? (controlsLeft + controlsRight) / 2 : 0;
 
-    // Left cluster: anchored left of the transport controls, sized like the
-    // reference (~250px) but never touching the track widget or the time readout.
+    // Left cluster: anchored left of the transport controls, 45 bars across
+    // ~226px like the reference, never touching the track widget or the time.
     let leftEnd = w - 16;
-    if (controlsLeft) leftEnd = Math.min(leftEnd, controlsLeft - 22);
-    if (leftTime) leftEnd = Math.min(leftEnd, leftTime.l - 10);
+    if (controlsLeft) leftEnd = Math.min(leftEnd, controlsLeft - 18);
+    if (leftTime) leftEnd = Math.min(leftEnd, leftTime.l - 9);
     const leftContentEdge = contentRight ? contentRight - barRect.left : 0;
-    const leftWidth = Math.min(236, leftEnd - (leftContentEdge + 24));
-    if (contentRight && leftWidth >= 110) {
-      let lx0 = leftContentEdge + 42;
+    const leftWidth = Math.min(226, leftEnd - (leftContentEdge + 18));
+    if (contentRight && leftWidth >= 90) {
+      let lx0 = leftContentEdge + 18;
       if (controlsCenter) {
-        const wanted = controlsCenter - 460 - 0.497 * leftWidth;
+        const wanted = controlsCenter - 460 - 0.47 * leftWidth;
         if (wanted > lx0) lx0 = Math.min(wanted, leftEnd - leftWidth);
       }
       paintCluster({
         x0: lx0,
         x1: Math.min(leftEnd, lx0 + leftWidth),
-        baseY: baseY,
-        maxH: Math.min(51, Math.max(28, h * 0.54)),
+        baseY: baseY - 1,
+        maxH: Math.min(47, Math.max(30, h * 0.55)),
         env: waveEnvLeft,
         heat: waveHeatLeft,
         seed: 1,
-        pitch: 5.1,
-        barW: 2.15,
-        peakX: 0.497,
-        minWidth: 110,
+        pitch: 4.95,
+        barW: 2.0,
+        peakX: 0.466,
+        coolX: 0.845,
+        minWidth: 90,
         mini: false,
+        tailFade: function (p) { return 0.28 + 0.72 * waveSmooth((1 - p) / 0.14); },
       });
     }
 
-    // Right cluster: a compact hill just right of the transport, matching the
-    // reference envelope (faint lead-in, sharp peak, bright shoulder, short tail).
+    // Right cluster: 40 bars across ~199px, base a little higher than the
+    // left cluster like the reference, compact silver lead-in then red peak.
     if (controlsRight) {
-      let rx0 = controlsRight + 158;
-      let rx1 = isFinite(actionsLeft) ? actionsLeft - 50 : w - 16;
-      rx1 = Math.min(rx1, rx0 + 240);
+      let rx0 = controlsRight + 180;
+      let rx1 = isFinite(actionsLeft) ? actionsLeft - 44 : w - 16;
+      rx1 = Math.min(rx1, rx0 + 199);
       if (rx1 - rx0 < 150) {
         rx0 = controlsRight + 70;
-        rx1 = Math.min(isFinite(actionsLeft) ? actionsLeft - 28 : w - 16, rx0 + 260);
+        rx1 = Math.min(isFinite(actionsLeft) ? actionsLeft - 28 : w - 16, rx0 + 220);
       }
-      if (rx1 - rx0 >= 140) {
+      if (rx1 - rx0 >= 120) {
         paintCluster({
           x0: rx0,
           x1: rx1,
-          baseY: baseY,
+          baseY: Math.max(24, baseY - 7),
           maxH: Math.min(56, Math.max(30, h * 0.6)),
           env: waveEnvRight,
           heat: waveHeatRight,
           seed: 2,
-          pitch: 5.1,
-          barW: 2.15,
-          peakX: 0.53,
-          minWidth: 140,
+          pitch: 4.95,
+          barW: 2.0,
+          peakX: 0.487,
+          coolX: 0.14,
+          minWidth: 120,
           mini: false,
           flare: true,
         });
       }
     }
 
-    // Mini echo just above the volume slider.
-    if (volumeSlider) {
-      const slider = local(volumeSlider);
-      const miniBase = Math.round(slider.t - 2);
-      const miniMax = Math.min(29, Math.max(14, h * 0.305));
-      const miniX0 = slider.l + 2;
-      const miniX1 = Math.min(slider.r - 2, w - 8);
-      if (miniX1 - miniX0 >= 36 && miniBase - miniMax >= 6) {
+    // Mini echo sitting on the top edge of the volume pill.
+    const volumeTrack = volumeSlider || volumePill;
+    if (volumeTrack) {
+      const slider = local(volumeTrack);
+      const miniBase = Math.round(slider.t - 1);
+      const miniMax = Math.min(38, Math.max(14, miniBase + 1));
+      const miniX0 = slider.l - 2;
+      const miniX1 = Math.min(slider.r + 4, w - 8);
+      if (miniX1 - miniX0 >= 36 && miniMax >= 10) {
         paintCluster({
           x0: miniX0,
           x1: miniX1,
           baseY: miniBase,
           maxH: miniMax,
           env: waveEnvMini,
-          heat: function (p) { return p < 0.93 ? 0.2 : 0.86; },
+          heat: function () { return 0.2; },
           seed: 3,
-          pitch: 5.2,
-          barW: 1.8,
-          peakX: 0.66,
+          pitch: 5.02,
+          barW: 1.9,
+          peakX: 0.6,
           minWidth: 36,
           mini: true,
         });
