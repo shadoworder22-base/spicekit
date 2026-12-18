@@ -761,6 +761,12 @@ html.spicekit-on [data-testid="player-controls"] [data-testid="progress-bar-hand
   background-image: linear-gradient(180deg, #ffd1d3 0px, #ffd1d3 1px, #ffffff 1px, #ffffff 5px, #ffd1d3 5px) !important;
   box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.45), 0 0 10px rgba(255, 0, 14, 0.95), 0 0 3px rgba(255, 255, 255, 0.9) !important;
 }
+/* native volume slider: keep native geometry and knob, theme-red active fill */
+html.spicekit-on [data-testid="now-playing-bar"] [data-testid="volume-bar"] [data-testid="progress-bar-background"] > div:first-child > div > div {
+  background-color: #ff1835 !important;
+  background-image: none !important;
+  box-shadow: none !important;
+}
 /* transport + side icons: match the reference weight and optical spacing */
 html.spicekit-on [data-testid="now-playing-bar"] button[aria-label*="Shuffle"] svg,
 html.spicekit-on [data-testid="now-playing-bar"] [data-testid="control-button-skip-back"] svg,
