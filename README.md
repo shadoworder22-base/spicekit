@@ -191,6 +191,15 @@ It closes Spotify, restores the pristine bundle, removes `~/.spicekit` (state
 and backup), takes the install folder off your user `PATH`, and deletes the
 install folder. Start Spotify afterwards and it looks like stock again.
 
+> **Fixed in 0.25.1** — uninstall now detects a patched Spotify bundle even if
+> `~/.spicekit/state.json` is missing (the old code skipped the restore, deleted
+> the backup, and could leave the update-required lock in Spotify). It also
+> rebuilds a clean bundle when the backup is already gone, verifies that no
+> spicekit files or tags remain before deleting anything, and a fresh `apply`
+> never saves a patched bundle as the pristine backup. If someone is stuck on
+> that old bug: run the current one-liner to install 0.25.1, then
+> `spicekit uninstall --yes`.
+
 - `--keep-backup` keeps `~/.spicekit` in case you want to reinstall later.
 - `spicekit restore` is the lighter option: it only unpatches Spotify and leaves
   the toolkit installed.
@@ -451,7 +460,7 @@ Drop a `.js` file into `assets/extensions/`. It runs after `inject.js`, so
 ## Runtime API (`window.SpiceKit`)
 
 ```js
-SpiceKit.version                 // "0.25.0"
+SpiceKit.version                 // "0.25.1"
 SpiceKit.catalog                 // { activeTheme, themes[], extensions[] }
 
 // lifecycle

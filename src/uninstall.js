@@ -82,11 +82,18 @@ async function run(opts = {}) {
 
   const status = patcher.status();
   let restored = false;
-  if (status.installed && status.patched) {
+  if (status.installed && (status.patched || status.injected)) {
     console.log('  stopping Spotify');
     stopSpotify();
     console.log('  restoring the pristine bundle');
     patcher.restore();
+    const after = patcher.status();
+    if (after.patched || after.injected) {
+      throw new Error(
+        'Spotify still looks patched after restore; nothing was deleted. ' +
+          'Run `spicekit uninstall --yes` again or reinstall Spotify.'
+      );
+    }
     restored = true;
   } else {
     console.log('  Spotify is not patched, nothing to restore');

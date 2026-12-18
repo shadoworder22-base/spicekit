@@ -115,6 +115,7 @@ function readState() {
 }
 
 function writeState(state) {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
   fs.writeFileSync(STATE_FILE, JSON.stringify(state, null, 2));
 }
 
@@ -218,7 +219,80 @@ function escapeRe(s) {
 
 function stripOldInjection(html) {
   const re = new RegExp(`\\n?${escapeRe(MARK_BEGIN)}[\\s\\S]*?${escapeRe(MARK_END)}\\n?`, 'g');
-  return html.replace(re, '');
+  let out = html.replace(re, '');
+  // Clean up after interrupted or very old restores that left individual
+  // spicekit tags/markers behind. Removing these is always safe: the staged
+  // files live only inside the bundle we own.
+  out = out.replace(/\n?[ \t]*<!--\s*spicekit:(?:begin|end)\s*-->[ \t]*\n?/gi, '');
+  out = out.replace(/\n?[ \t]*<link\b[^>]*href=["']spicekit\/[^"']*["'][^>]*>\s*/gi, '');
+  out = out.replace(/\n?[ \t]*<script\b[^>]*src=["']spicekit\/[^"']*["'][^>]*>\s*<\/script>\s*/gi, '');
+  return out;
+}
+
+function htmlHasInjection(html) {
+  return /<!--\s*spicekit:|["']spicekit\/(?:inject|catalog|theme|membership)\.(?:js|css)["']/i.test(html);
+}
+
+/** True when an xpui.spa still contains spicekit files or injected tags. */
+function spaHasInjection(spaPath) {
+  if (!spaPath || !fs.existsSync(spaPath)) return false;
+  try {
+    const zip = new AdmZip(spaPath);
+    if (zip.getEntries().some((e) => /^spicekit(\/|$)/i.test(e.entryName))) return true;
+    return zip.getEntries().some((e) => {
+      if (e.isDirectory || !/\.html?$/i.test(e.entryName)) return false;
+      try {
+        return htmlHasInjection(e.getData().toString('utf8'));
+      } catch {
+        return false;
+      }
+    });
+  } catch {
+    return false;
+  }
+}
+
+/** True when the extracted xpui folder still contains spicekit files/tags. */
+function folderHasInjection(loc) {
+  if (fs.existsSync(path.join(loc.xpuiDir, 'spicekit'))) return true;
+  try {
+    return htmlHasInjection(fs.readFileSync(loc.indexHtml, 'utf8'));
+  } catch {
+    return false;
+  }
+}
+
+function hasInjection(loc) {
+  if (!loc) return false;
+  return loc.mode === 'spa' ? spaHasInjection(loc.spaPath) : folderHasInjection(loc);
+}
+
+/**
+ * Rebuild an already-patched bundle without the spicekit files and tags.
+ * Used when the pristine backup was lost (for example an old uninstall removed
+ * it before restoring) so a later install/uninstall cannot inherit the patch.
+ */
+function cleanSpa(spaPath) {
+  const zip = new AdmZip(spaPath);
+  let changed = false;
+  for (const entry of [...zip.getEntries()]) {
+    if (/^spicekit(\/|$)/i.test(entry.entryName)) {
+      zip.deleteFile(entry.entryName);
+      changed = true;
+      continue;
+    }
+    if (entry.isDirectory || !/\.html?$/i.test(entry.entryName)) continue;
+    const before = entry.getData().toString('utf8');
+    const after = stripOldInjection(before);
+    if (after !== before) {
+      zip.updateFile(entry.entryName, Buffer.from(after, 'utf8'));
+      changed = true;
+    }
+  }
+  if (!changed) return false;
+  if (!ensureFileWritable(spaPath)) throw writeFailure(spaPath);
+  fs.writeFileSync(spaPath, zip.toBuffer());
+  return true;
 }
 
 function injectHtml(html, extensions) {
@@ -349,7 +423,12 @@ function status() {
   }
   const liveFile = loc.mode === 'spa' ? loc.spaPath : loc.indexHtml;
   const currentHash = hashFile(liveFile);
-  const patched = Boolean(state.appliedHash) && currentHash === state.appliedHash;
+  // The hash in state.json proves our patch, but an old uninstall could lose
+  // that state while leaving the bundle patched. Inspect the live bundle too,
+  // otherwise uninstall would skip the restore, delete the backup and leave
+  // the update gate running forever.
+  const injected = hasInjection(loc);
+  const patched = injected || (Boolean(state.appliedHash) && currentHash === state.appliedHash);
   return {
     installed: true,
     mode: loc.mode,
@@ -358,6 +437,7 @@ function status() {
     xpuiDir: loc.xpuiDir || null,
     currentHash,
     patched,
+    injected,
     backupExists: fs.existsSync(BACKUP_SPA),
     state,
     member: discord.status(),
@@ -400,18 +480,41 @@ function apply(options = {}) {
 
 function applySpa(loc, { theme, themeFile, extensions, readonly }) {
   const state = readState();
-  const currentHash = hashFile(loc.spaPath);
+  let currentHash = hashFile(loc.spaPath);
+  const liveInjected = spaHasInjection(loc.spaPath);
 
-  // Keep a pristine backup of the *unpatched* bundle.
+  // Keep a pristine backup of the *unpatched* bundle. If an older uninstall
+  // left the live bundle patched without a backup, clean it first so the next
+  // uninstall cannot restore the update gate.
   if (!fs.existsSync(BACKUP_SPA)) {
+    if (liveInjected) {
+      cleanSpa(loc.spaPath);
+      if (spaHasInjection(loc.spaPath)) {
+        throw new Error(
+          'The Spotify bundle still contains an old spicekit patch and could not be cleaned. ' +
+            'Run `spicekit restore` (or reinstall Spotify) before applying again.'
+        );
+      }
+      currentHash = hashFile(loc.spaPath);
+    }
     fs.copyFileSync(loc.spaPath, BACKUP_SPA);
     state.originalHash = currentHash;
-  } else if (currentHash !== state.originalHash && currentHash !== state.appliedHash) {
-    // The live bundle changed and it isn't our patched output: Spotify updated,
-    // so this is the new pristine bundle. Refresh the backup from it.
-    fs.copyFileSync(loc.spaPath, BACKUP_SPA);
-    state.originalHash = currentHash;
-    delete state.appliedHash;
+  } else {
+    // A backup must never be a patched bundle.
+    if (spaHasInjection(BACKUP_SPA)) {
+      cleanSpa(BACKUP_SPA);
+      if (spaHasInjection(BACKUP_SPA)) {
+        throw new Error('The pristine Spotify backup is still patched and could not be cleaned.');
+      }
+      state.originalHash = hashFile(BACKUP_SPA);
+    }
+    if (!liveInjected && currentHash !== state.originalHash && currentHash !== state.appliedHash) {
+      // The live bundle changed and it isn't our patched output: Spotify updated,
+      // so this is the new pristine bundle. Refresh the backup from it.
+      fs.copyFileSync(loc.spaPath, BACKUP_SPA);
+      state.originalHash = currentHash;
+      delete state.appliedHash;
+    }
   }
 
   const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'spicekit-'));
@@ -549,6 +652,9 @@ function restore() {
       fs.writeFileSync(loc.indexHtml, stripOldInjection(fs.readFileSync(loc.indexHtml, 'utf8')));
     }
     fs.rmSync(path.join(loc.xpuiDir, 'spicekit'), { recursive: true, force: true });
+    if (folderHasInjection(loc)) {
+      throw new Error('Could not remove the old spicekit injection from the Spotify UI folder.');
+    }
     delete state.appliedHash;
     delete state.mode;
     delete state.theme;
@@ -557,14 +663,34 @@ function restore() {
     return { mode: 'folder', xpuiDir: loc.xpuiDir, restored: true };
   }
 
-  if (!fs.existsSync(BACKUP_SPA)) throw new Error('No backup found - nothing to restore.');
+  const backupExists = fs.existsSync(BACKUP_SPA);
+  const liveInjected = spaHasInjection(loc.spaPath);
+  if (!backupExists && !liveInjected) throw new Error('No backup found - nothing to restore.');
+
   try {
     fs.chmodSync(loc.spaPath, 0o666);
   } catch {
     /* non-fatal */
   }
   if (!ensureFileWritable(loc.spaPath)) throw writeFailure(loc.spaPath);
-  fs.copyFileSync(BACKUP_SPA, loc.spaPath);
+
+  if (backupExists) {
+    fs.copyFileSync(BACKUP_SPA, loc.spaPath);
+    // The backup itself should be pristine, but guard against an old install
+    // that accidentally saved a patched bundle as its backup.
+    if (spaHasInjection(loc.spaPath)) cleanSpa(loc.spaPath);
+  } else {
+    // The backup was already deleted (old uninstall bug): rebuild a clean
+    // bundle from the live one by stripping spicekit files and tags.
+    cleanSpa(loc.spaPath);
+  }
+
+  if (spaHasInjection(loc.spaPath)) {
+    throw new Error(
+      'Could not remove the old spicekit injection from the Spotify bundle. ' +
+        'Re-run the installer or reinstall Spotify, then uninstall again.'
+    );
+  }
 
   delete state.appliedHash;
   delete state.mode;
@@ -572,7 +698,7 @@ function restore() {
   delete state.extensions;
   writeState(state);
 
-  return { mode: 'spa', spaPath: loc.spaPath, restored: true };
+  return { mode: 'spa', spaPath: loc.spaPath, restored: true, rebuilt: !backupExists };
 }
 
 module.exports = {

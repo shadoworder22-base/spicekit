@@ -263,7 +263,7 @@
   let lastRaw = null;
   let trackTimer = null;
 
-  api.version = '0.25.0';
+  api.version = '0.25.1';
   api.catalog = catalog;
 
   /* ---------- toast ---------- */

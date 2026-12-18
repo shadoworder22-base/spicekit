@@ -1,6 +1,6 @@
 {
   "name": "spicekit",
-  "version": "0.25.0",
+  "version": "0.25.1",
   "description": "A minimal Spicetify-style theming and extension injector for the Spotify desktop client.",
   "main": "src/patcher.js",
   "bin": {
