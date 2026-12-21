@@ -134,7 +134,9 @@ while someone is listening locks their old build too. The update check always
 uses the public `shadoworder22-base/spicekit` repo (an old
 `adrianokokunja012-debug/spicekit` name in `install.json`, or a missing
 `install.json` from a manual/ZIP install, is normalised to it), so every
-release enforces updates. It tries raw.githubusercontent.com first and jsDelivr
+release enforces updates. The lock covers all themes because it pauses spicekit
+itself (active theme removed, plugins stopped, Shop closed), so switching theme
+cannot bypass it. It tries raw.githubusercontent.com first and jsDelivr
 as a fallback, and an offline launch with no cached newer version fails open
 rather than locking you out.
 
@@ -164,9 +166,30 @@ spicekit update --no-restart               # leave Spotify closed after patching
 ```
 
 If a patch fails midway, the previous files are restored automatically.
-Version numbers are the release signal: bump `package.json`,
-`package-lock.json` and `SpiceKit.version` for each update you publish (the
-catalog version is read from `package.json` when the patch is staged).
+
+### Update routine (all themes)
+
+Run this routine every time any theme or runtime change is released. It applies
+to **every** theme, not only the one that changed:
+
+1. **Bump the version everywhere it is read** — `package.json`,
+   `package-lock.json` (both `version` fields), `assets/runtime/inject.js`
+   (`api.version` / `SpiceKit.version`), and the `SpiceKit.version` example in
+   this README. The catalog version is read from `package.json` when the patch
+   is staged.
+2. **Commit and push to `main`** (`shadoworder22-base/spicekit`). The published
+   `package.json` version is the signal every PC checks.
+3. **Confirm the published version is higher** than the previous release
+   (`spicekit update --check`, using `raw.githubusercontent.com` or jsDelivr).
+   Only then does every older install — on any theme — show the full-screen
+   **Update required** lock until `spicekit update` is run.
+4. **Update this PC** with `spicekit update --force` (or the one-liner), reopen
+   Spotify, and verify the live client reports the new version and no lock.
+
+If the version is not bumped and pushed, other PCs will not see the update and
+the **Update required** warning will not appear. Never ship a theme or runtime
+update without this requirement — always show and complete it whenever an
+update routine is requested.
 
 ### Reinstalling
 
@@ -269,7 +292,7 @@ catalog is generated at `apply` time from whatever is in `assets/themes/` and
 
 ## Adding a theme
 
-Bundled themes (38):
+Bundled themes (37):
 
 | Theme | Look |
 | --- | --- |
@@ -310,7 +333,6 @@ Bundled themes (38):
 | `disco` | Mirrorball beams, fast-spinning cover, rounded club panels |
 | `aquarium` | Bubbles rising through blue glass, spinning cover |
 | `zen` | Calm light, floating rounded panels, very slow-spinning cover |
-| `tribal-chief` | Bloodline look: near-black panels, Roman Reigns portrait printed on the Library panel, engraved tribal band, crimson header streaks and a red player wave |
 
 Every theme now has its own layout and motion, not just a different palette.
 The full player — smart shuffle, previous, play-pause, next, repeat, plus seek,
@@ -357,95 +379,6 @@ Themes override Spotify's CSS custom properties (`--background-base`,
 
 ---
 
-## Tribal Chief (Bloodline)
-
-The **Tribal Chief** theme ships in two interchangeable forms that share the
-same styling:
-
-- **spicekit theme** — `assets/themes/tribal-chief.css` plus the decorative
-  player-wave module in `assets/runtime/inject.js`. Pick it in the in-app Shop,
-  or run `node bin/spicekit.js apply --theme tribal-chief` (then restart
-  Spotify).
-- **Standalone Spicetify theme** — the ready-to-install ZIP
-  `.zip/TribalChief-Spotify-Node18.zip` (version 1.1.4), with editable source
-  and an Italian README inside (`TribalChief/README.md`).
-
-What the theme changes: off-white text on near-black panels, a printed Roman
-Reigns portrait on the Library panel (with the library rows scrolling over it),
-an engraved tribal band in the main panel, crimson streaks across the top bar,
-a warm near-black player bar, neutral charcoal chips, and a decorative red
-player wave (left and right clusters plus a small echo above the volume slider).
-The 0.26.2 polish keeps the progress slider (charcoal remainder, white-hot
-core with pink edges and red glow, matching handle), the transport button sizes
-and spacing, and right-side icon spacing and brightness, while restoring
-Spotify's native volume slider and removing the decorative echo above it; the
-volume slider keeps its native shape and white knob, with the active fill
-coloured theme red instead of Spotify green. The 0.26.1 release restored the
-native volume bar; 0.26.0 introduced the slider and icon polish; 0.25.0 matched
-the wave silhouettes, reflections and glow and the portrait ember/smoke
-lighting closer to the reference layout.
-No screenshot or external artwork is shipped: the portrait, tribal band, smoke
-and streaks are all embedded assets.
-
-**Setup (spicekit path, click by click)**
-
-1. Double-click `install.ps1` or run the one-liner from *Install & use* in
-   PowerShell. Spotify closes, gets patched, and reopens.
-2. Click **Shop** in Spotify's top bar, find **Tribal Chief**, press **Use**.
-3. If anything looks off, close Spotify fully (tray icon → Quit) and reopen it.
-
-**Setup (standalone ZIP, Spicetify path)**
-
-1. Install Spotify Desktop, Spicetify and Node.js 18+ (see
-   `TribalChief/README.md` in the ZIP, in Italian).
-2. Extract the ZIP, open PowerShell in the folder that contains `package.json`
-   (the outer `TribalChief` folder, not the inner one) and run
-   `node install.cjs`.
-3. Restart Spotify. The Italian README covers the manual install and the
-   `theme.js` requirement.
-
-To update an existing standalone install, quit Spotify fully, extract the new
-ZIP into a fresh folder and run `node install.cjs` again from the outer folder;
-your theme choice and the saved config backup are kept.
-
-**Rollback**
-
-- spicekit: run `spicekit restore` (or `spicekit uninstall`) to return to stock
-  Spotify, or switch to **default** in the Shop.
-- Standalone: `spicetify restore`, or restore the theme settings saved in
-  `%APPDATA%\spicetify\tribal-chief-config-before.ini` and re-run
-  `spicetify apply`.
-
-**Notes and limits**
-
-- **Language** — the look adapts to Spotify's own UI language. The reference
-  screenshot is Italian; on an English client labels stay English (for example
-  "Your Library", "Create", "What do you want to play?").
-- **Panel widths** — the left Library panel and right Now Playing panel are
-  resizable natively. The theme follows the widths Spotify gives it; drag the
-  panel edge to adjust. No fixed screen coordinates or global scaling are used,
-  and native resizers keep working.
-- **Wave** — the red wave is decorative and does not analyse audio. It shows a
-  static paused frame, animates only while music is playing, pauses in hidden
-  tabs and respects reduced-motion settings. Canvas observers are cleaned up
-  when the player bar is rebuilt.
-- **Content** — playlists, covers, artists and the right-hand panel contents
-  come from your Spotify account; they cannot be made to match the reference.
-- **Verification** — layout and styling were checked on Spotify Desktop at
-  1672×941 and 1720×1040. This is a close recreation, not a pixel-perfect copy.
-- **Editing the theme** — edit `assets/runtime/inject.js` for the wave, then
-  rebuild the standalone copy (Node 18+):
-
-```bash
-# from the unpacked TribalChief folder (outer folder with package.json)
-node build.cjs      # recompiles TribalChief/user.css from style.template.css + assets
-```
-
-Keep `style.template.css` and the live `assets/themes/tribal-chief.css` in
-sync, and keep `TribalChief/theme.js`'s wave block in sync with the wave code
-in `assets/runtime/inject.js`, then re-run the installer and
-`spicetify apply`.
-
 ## Adding a plugin
 
 Drop a `.js` file into `assets/extensions/`. It runs after `inject.js`, so
@@ -466,7 +399,7 @@ Drop a `.js` file into `assets/extensions/`. It runs after `inject.js`, so
 ## Runtime API (`window.SpiceKit`)
 
 ```js
-SpiceKit.version                 // "0.26.2"
+SpiceKit.version                 // "0.27.0"
 SpiceKit.catalog                 // { activeTheme, themes[], extensions[] }
 
 // lifecycle

@@ -263,7 +263,7 @@
   let lastRaw = null;
   let trackTimer = null;
 
-  api.version = '0.26.2';
+  api.version = '0.27.0';
   api.catalog = catalog;
 
   /* ---------- toast ---------- */
@@ -1389,9 +1389,11 @@
   /* ---------- player-bar wave (themes opt in with --spicekit-wave: 1) ---------- */
   // Decorative illuminated bar clusters drawn on a pointer-transparent canvas.
   // These bars are purely decorative: they do NOT measure audio or spectrum.
-  // Their peak envelope is fixed/strong while paused and only wobbles gently
-  // while a track is playing. Positions come from measuring the live player
-  // layout so the bars always stay inside the free gaps around the controls.
+  // While paused they hold a fixed reference silhouette; while playing they
+  // dance to a steady beat-like pulse (with per-bar offsets) whose amplitude
+  // follows the player volume, plus a burst on track or volume changes.
+  // Positions come from measuring the live player layout so the bars always
+  // stay inside the free gaps around the controls.
   function waveHost() {
     return q('[data-testid="now-playing-bar"]');
   }
@@ -1818,29 +1820,43 @@
       const heights = new Array(count);
       const envs = new Array(count);
       const heats = new Array(count);
-      const scale = o.mini
+      const pausedScale = o.mini
         ? 0.88 + 0.12 * volume
         : 0.92 + 0.08 * volume;
-      const breath = 0.95 + (live ? 0.05 * Math.sin(t * 1.7 + o.seed * 1.9) : 0.02) + burst * 0.1;
+      const volScale = 0.68 + 0.32 * volume;
+      const beatBpm = o.mini ? 116 : 108;
+      const beatPos = t * (beatBpm / 60) + (o.seed === 2 ? 0.06 : 0);
+      const wrap01 = function (x) { return x - Math.floor(x); };
       for (let i = 0; i < count; i++) {
         const p = count > 1 ? i / (count - 1) : 0.5;
         const env = o.env(p);
         const hsh = waveHash(i * 1.37 + o.seed * 3.1);
+        const snap = waveHash(i * 2.09 + o.seed * 5.3);
         let vary = 0.94 + 0.06 * hsh;
-        if (live) {
-          const speed = 2.8 + (i % 5) * 0.42 + o.seed * 0.15;
-          const wob = 0.5 + 0.5 * Math.sin(t * speed + i * 0.71 + o.seed * 2.3 + Math.sin(t * 0.9 + i * 0.19));
-          vary *= 0.87 + 0.13 * wob;
-        }
         envs[i] = env;
         heats[i] = Math.max(0, Math.min(1, (o.heat ? o.heat(p) : 0.25) + (hsh - 0.5) * 0.26));
-        let hgt = (o.mini ? 1.5 : 1.2) + env * effH * vary * scale * breath;
+        let hgt;
+        if (live) {
+          // Beat-like kick, off-beat flicker and a tiny ripple across the
+          // cluster; each bar has its own phase so heights differ and bounce.
+          const localBeat = beatPos - p * 0.11 - (snap - 0.5) * 0.09;
+          const kick = Math.pow(1 - wrap01(localBeat), 2.2 + snap * 0.7);
+          const off = Math.pow(1 - wrap01(localBeat * 2 + 0.5), 3.2);
+          const beatLift = 0.66 + 0.38 * kick + 0.10 * off * (0.35 + 0.65 * snap);
+          const speed = 3.0 + (i % 5) * 0.47 + o.seed * 0.21;
+          const wob = 0.5 + 0.5 * Math.sin(t * speed + i * 0.73 + o.seed * 2.3 + Math.sin(t * 0.9 + i * 0.19));
+          const wobble = 0.78 + 0.22 * wob;
+          hgt = (o.mini ? 1.5 : 1.2) + env * effH * (0.94 + 0.06 * snap) * volScale * beatLift * wobble * (1 + burst * 0.16);
+        } else {
+          hgt = (o.mini ? 1.5 : 1.2) + env * effH * vary * pausedScale * 0.97;
+        }
         if (env < 0.015) hgt = o.mini ? 1.4 : 1.1;
         heights[i] = Math.max(o.mini ? 1.2 : 1.0, Math.min(effH + (o.mini ? 2 : 1), hgt));
       }
 
       const xPeak = o.x0 + width * o.peakX;
-      const glow = 0.78 + 0.22 * volume + burst * 0.2;
+      const beatGlow = live ? Math.pow(1 - wrap01(t * (beatBpm / 60) + (o.seed === 2 ? 0.06 : 0)), 2.4) : 0;
+      const glow = 0.78 + 0.22 * volume + burst * 0.2 + beatGlow * 0.08;
 
       // 1) Soft red floor bloom under the cluster (strongest below the peak).
       ctx.save();
@@ -1973,7 +1989,7 @@
       haloSilver.addColorStop(0.5, 'rgba(184, 184, 190, 0.3)');
       haloSilver.addColorStop(1, 'rgba(118, 118, 124, 0.18)');
       ctx.save();
-      ctx.shadowBlur = (o.mini ? 1.6 : 9) + burst * 5;
+      ctx.shadowBlur = (o.mini ? 1.6 : 9) + burst * 5 + (live ? beatGlow * 3 : 0);
       for (let i = 0; i < count; i++) {
         const env = envs[i];
         if (env < 0.02) continue;
@@ -2047,7 +2063,7 @@
         const kind = o.mini ? 'mini' : (heats[i] > 0.8 ? 'white' : (heats[i] > 0.5 ? 'silver' : 'red'));
         ctx.fillStyle = barPaint(kind, hgt);
         ctx.shadowColor = kind === 'red' || kind === 'mini' ? 'rgba(255, 34, 50, 0.9)' : 'rgba(228, 228, 234, 0.6)';
-        ctx.shadowBlur = kind === 'mini' ? 2 : 5;
+        ctx.shadowBlur = (kind === 'mini' ? 2 : 5) + (live ? beatGlow * 2 : 0);
         if (kind === 'mini') {
           ctx.globalAlpha = 0.84 + 0.16 * (0.45 * waveHash(i * 1.91 + o.seed * 4.7) + 0.55 * env);
         } else {
