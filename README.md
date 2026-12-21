@@ -152,9 +152,10 @@ rather than locking you out.
 > kept a stale helper module cached; retry `spicekit update` (0.24.2 reloads
 > the local modules before patching) or run the current one-liner once.
 
-If raw.githubusercontent.com still serves the previous version right after you
-publish (GitHub's CDN can lag a few minutes), wait a moment and re-check;
-`spicekit update --check` uses the same two sources.
+Both the runtime update check and `spicekit update --check` query
+raw.githubusercontent.com and jsDelivr and use the newest version they return,
+so a CDN still serving the previous release (GitHub's CDN can lag a few
+minutes) cannot hide a new release or delay the **Update required** lock.
 
 ```bash
 spicekit update --check                    # only say whether a newer version exists
@@ -399,7 +400,7 @@ Drop a `.js` file into `assets/extensions/`. It runs after `inject.js`, so
 ## Runtime API (`window.SpiceKit`)
 
 ```js
-SpiceKit.version                 // "0.27.0"
+SpiceKit.version                 // "0.27.1"
 SpiceKit.catalog                 // { activeTheme, themes[], extensions[] }
 
 // lifecycle

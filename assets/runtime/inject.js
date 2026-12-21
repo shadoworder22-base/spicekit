@@ -263,7 +263,7 @@
   let lastRaw = null;
   let trackTimer = null;
 
-  api.version = '0.27.0';
+  api.version = '0.27.1';
   api.catalog = catalog;
 
   /* ---------- toast ---------- */
@@ -432,6 +432,7 @@
   }
 
   async function fetchPublishedVersion() {
+    let best = null;
     let lastErr = null;
     for (const source of updateSources()) {
       try {
@@ -441,11 +442,14 @@
         const data = await res.json();
         const latest = data && typeof data.version === 'string' ? data.version : null;
         if (!latest) throw new Error('no version');
-        return latest;
+        // Check every source and keep the newest: a CDN can briefly serve the
+        // previous release while the other one already has the new version.
+        if (!best || compareVersions(latest, best) > 0) best = latest;
       } catch (err) {
         lastErr = err;
       }
     }
+    if (best) return best;
     throw lastErr || new Error('no update source');
   }
 

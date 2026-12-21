@@ -104,14 +104,19 @@ async function fetchPublishedVersion(repo, branch) {
     `https://raw.githubusercontent.com/${repo}/${branch}/package.json`,
     `https://cdn.jsdelivr.net/gh/${repo}@${branch}/package.json`,
   ];
+  let best = null;
   let lastErr = null;
   for (const url of urls) {
     try {
-      return JSON.parse(await fetchText(url)).version;
+      const version = JSON.parse(await fetchText(url)).version;
+      // A CDN can briefly serve the previous release just after publishing;
+      // check every source and keep the newest so --check stays accurate.
+      if (version && (!best || compare(version, best) > 0)) best = version;
     } catch (err) {
       lastErr = err;
     }
   }
+  if (best) return best;
   throw lastErr || new Error('no update source configured');
 }
 
