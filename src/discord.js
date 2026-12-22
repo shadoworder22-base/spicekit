@@ -591,7 +591,7 @@ function login(options = {}) {
             res,
             200,
             'Verified - you are in',
-            'spicekit is unlocked. Close this tab, restart Spotify, and enjoy.'
+            'spicekit is unlocked. Close this tab and switch back to Spotify - click <em>Check authorization</em> if it is still locked. No restart needed.'
           );
         } else {
           replyPage(
@@ -600,7 +600,7 @@ function login(options = {}) {
             'Not in the server yet',
             'Join <a href="' +
               INVITE +
-              '">the spicekit Discord</a>, then run <code>spicekit login</code> again.'
+              '">the spicekit Discord</a>, then click <strong>I joined - check again</strong> in Spotify. Running <code>spicekit login</code> again also checks the server first without asking you to authorize again.'
           );
         }
         finish(null, record);

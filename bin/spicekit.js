@@ -109,75 +109,125 @@ switch (cmd) {
   }
 
   case 'login': {
-    discord
-      .login({ clientId: opt('--client-id', ''), noBrowser: has('--no-browser') })
-      .then(async (rec) => {
-        if (rec.ok) {
+    (async () => {
+      const loginOptions = {
+        clientId: opt('--client-id', ''),
+        noBrowser: has('--no-browser'),
+      };
+      const saved = discord.readAuth();
+      const hasSavedLogin = Boolean(saved && (saved.accessToken || saved.refreshToken));
+      let rec = null;
+
+      // Check an existing authorization against the Discord server first.
+      // Only open Discord's authorization page when there is no saved login
+      // (or the saved login has expired).
+      if (hasSavedLogin) {
+        console.log('Checking your saved Discord authorization against the server first...');
+        rec = await discord.verify({ clientId: loginOptions.clientId });
+        if (rec.reason === 'offline' && !rec.ok) {
+          console.error(
+            'Could not reach Discord to check your saved login. Check your connection and run "spicekit login" again.'
+          );
+          process.exitCode = 1;
+          return;
+        }
+        if (rec.reason === 'not_logged_in' || rec.reason === 'login_expired') {
+          rec = await discord.login(loginOptions);
+        }
+      } else {
+        rec = await discord.login(loginOptions);
+      }
+
+      if (rec.ok) {
+        console.log(
+          `Discord verified: ${rec.username || rec.userId || 'account'}` +
+            (rec.guildName ? ` is in ${rec.guildName}.` : ' is in the spicekit server.')
+        );
+      } else if (rec.reason === 'not_in_server') {
+        console.log(
+          `Discord account ${rec.username || rec.userId || 'this account'} is NOT in the spicekit server yet.`
+        );
+        console.log(
+          `Join ${discord.INVITE}, then click "I joined - check again" in Spotify.`
+        );
+        console.log(
+          'You can also run "spicekit login" again: it checks the server first without asking you to authorize again.'
+        );
+        process.exitCode = 1;
+      } else {
+        console.log(
+          `Discord login saved for ${rec.username || rec.userId || 'this account'}, but it could not be verified (${rec.reason || 'unknown'}).`
+        );
+        process.exitCode = 1;
+      }
+
+      let sync = null;
+      try {
+        sync = patcher.syncMembership();
+        if (sync.updated) {
+          console.log('Updated the Spotify bundle.');
+        } else if (sync.reason && !/not applied yet/i.test(sync.reason)) {
+          console.log(`Note: ${sync.reason}`);
+        }
+      } catch (err) {
+        console.log(`Could not update the patched Spotify bundle: ${err.message}`);
+        console.log('Close Spotify and run "spicekit apply" again.');
+      }
+
+      // Hand the fresh result (verified login or "not in server" state) to an
+      // already-running Spotify over a short-lived localhost helper. Never
+      // close or restart Spotify: the lock screen can apply the pending state
+      // immediately with "Check authorization" / "I joined - check again".
+      const handoffable = Boolean(
+        rec && (rec.ok === true || rec.reason === 'not_in_server')
+      );
+      if (!handoffable) {
+        handoff.clearHandoff();
+        return;
+      }
+      let st = null;
+      try {
+        st = patcher.status();
+      } catch {
+        st = null;
+      }
+      if (!st || !st.patched) {
+        handoff.clearHandoff();
+        return;
+      }
+      const payload = discord.membershipPayload(discord.readAuth());
+      if (!payload || !(payload.ok === true || payload.reason === 'not_in_server')) {
+        handoff.clearHandoff();
+        return;
+      }
+      try {
+        const r = await handoff.notifyLogin(payload, { timeoutMs: 3500 });
+        if (r.delivered) {
           console.log(
-            `Discord verified: ${rec.username || rec.userId || 'account'}` +
-              (rec.guildName ? ` is in ${rec.guildName}.` : ' is in the spicekit server.')
+            rec.ok
+              ? 'Spotify unlocked automatically - no restart needed.'
+              : 'Spotify updated to the join screen automatically - no restart needed.'
+          );
+        } else if (r.running) {
+          console.log(
+            rec.ok
+              ? 'Spotify is still open. If it is locked, click "Check authorization" in Spotify - no restart needed.'
+              : 'Spotify is still open. Join the server, then click "I joined - check again" in Spotify - no restart needed.'
           );
         } else {
           console.log(
-            `Discord login saved for ${rec.username || rec.userId || 'this account'}, but it is NOT in the spicekit server yet.`
+            rec.ok
+              ? 'Open Spotify to use the new login.'
+              : 'Open Spotify, join the Discord server, and click "I joined - check again".'
           );
-          console.log(`Join ${discord.INVITE}, then run "spicekit login" again.`);
-          process.exitCode = 1;
         }
-        let sync = null;
-        try {
-          sync = patcher.syncMembership();
-          if (sync.updated) {
-            console.log('Updated the Spotify bundle.');
-          } else if (sync.reason && !/not applied yet/i.test(sync.reason)) {
-            console.log(`Note: ${sync.reason}`);
-          }
-        } catch (err) {
-          console.log(`Could not update the patched Spotify bundle: ${err.message}`);
-          console.log('Close Spotify and run "spicekit apply" again.');
-        }
-        // Hand the verified login to an already-running Spotify over a
-        // short-lived localhost helper. Never close or restart Spotify: if it
-        // misses the automatic pickup, the lock screen's "Check authorization"
-        // button applies the pending login immediately.
-        if (!rec.ok) {
-          handoff.clearHandoff();
-          return;
-        }
-        let st = null;
-        try {
-          st = patcher.status();
-        } catch {
-          st = null;
-        }
-        if (!st || !st.patched) {
-          handoff.clearHandoff();
-          return;
-        }
-        const payload = discord.membershipPayload(discord.readAuth());
-        if (!payload || payload.ok !== true) {
-          handoff.clearHandoff();
-          return;
-        }
-        try {
-          const r = await handoff.notifyLogin(payload, { timeoutMs: 3500 });
-          if (r.delivered) {
-            console.log('Spotify unlocked automatically - no restart needed.');
-          } else if (r.running) {
-            console.log(
-              'Spotify is still open. If it is locked, click "Check authorization" in Spotify - no restart needed.'
-            );
-          } else {
-            console.log('Open Spotify to use the new login.');
-          }
-        } catch (err) {
-          console.log(`Note: could not hand the login to Spotify: ${err.message}`);
-        }
-      })
-      .catch((err) => {
-        console.error(err.message);
-        process.exitCode = 1;
-      });
+      } catch (err) {
+        console.log(`Note: could not hand the membership update to Spotify: ${err.message}`);
+      }
+    })().catch((err) => {
+      console.error(err.message);
+      process.exitCode = 1;
+    });
     break;
   }
 

@@ -1,14 +1,15 @@
 'use strict';
 
 /**
- * Hand a fresh Discord login to an already-running, locked Spotify.
+ * Hand a fresh Discord membership result (verified login or "not in server")
+ * to an already-running Spotify.
  *
  * The Spotify renderer polls http://127.0.0.1:8789/membership while it is
  * locked and the lock screen's "Check authorization" button fetches the same
- * address. `spicekit login` writes the verified payload to a short-lived
- * handoff file and starts a tiny detached localhost server that serves it.
- * That way an open, locked Spotify can unlock immediately (or when the user
- * presses the button) without ever closing or restarting the Spotify app.
+ * address. `spicekit login` writes the fresh payload to a short-lived handoff
+ * file and starts a tiny detached localhost server that serves it. That way an
+ * open, locked Spotify can react immediately (or when the user presses the
+ * button) without ever closing or restarting the Spotify app.
  */
 
 const fs = require('fs');
@@ -25,6 +26,12 @@ const HANDOFF_FILE = path.join(path.dirname(discord.AUTH_FILE), 'handoff.json');
 const DEFAULT_TTL_MS = 15 * 60 * 1000;
 const PICKUP_TIMEOUT_MS = 3500;
 const SERVER_SCRIPT = path.join(__dirname, 'handoff-server.js');
+
+function acceptablePayload(payload) {
+  if (!payload || typeof payload !== 'object') return false;
+  if (payload.guild !== discord.GUILD_ID || !payload.loginId) return false;
+  return payload.ok === true || payload.reason === 'not_in_server';
+}
 
 function allowedOrigin(origin) {
   if (!origin) return true; // local tools / non-browser clients
@@ -43,7 +50,7 @@ function readHandoff() {
   try {
     const text = fs.readFileSync(HANDOFF_FILE, 'utf8').replace(/^\uFEFF/, '');
     const data = JSON.parse(text);
-    if (!data || typeof data !== 'object' || !data.payload || data.payload.ok !== true) return null;
+    if (!data || typeof data !== 'object' || !acceptablePayload(data.payload)) return null;
     if (!(Date.parse(data.expiresAt || '') > Date.now())) return null;
     return data;
   } catch {
@@ -68,7 +75,7 @@ function writeHandoff(data) {
 }
 
 function publishHandoff(payload, options = {}) {
-  if (!payload || payload.ok !== true) return null;
+  if (!acceptablePayload(payload)) return null;
   const now = Date.now();
   const ttl = Number(options.ttlMs) > 0 ? Number(options.ttlMs) : DEFAULT_TTL_MS;
   const data = {
@@ -119,17 +126,17 @@ function waitForDelivery(nonce, timeoutMs) {
 }
 
 /**
- * Publish a verified login for the running Spotify and give it a moment to
- * pick it up. Never closes or restarts Spotify. Returns:
+ * Publish a fresh membership result for the running Spotify and give it a
+ * moment to pick it up. Never closes or restarts Spotify. Returns:
  *   { running, delivered, pending }
  * `pending` means the localhost helper is still listening so the user can
- * press "Check authorization" on the lock screen later.
+ * press "Check authorization" / "I joined - check again" later.
  */
 async function notifyLogin(payload, options = {}) {
-  if (!payload || payload.ok !== true) {
-    return { running: isSpotifyRunning(), delivered: false, pending: false };
-  }
   const running = isSpotifyRunning();
+  if (!acceptablePayload(payload)) {
+    return { running, delivered: false, pending: false };
+  }
   if (!running) {
     clearHandoff();
     return { running: false, delivered: false, pending: false };
@@ -149,6 +156,7 @@ module.exports = {
   ensureHandoffServer,
   waitForDelivery,
   allowedOrigin,
+  acceptablePayload,
   HANDOFF_FILE,
   HOST,
   PORT,

@@ -15,8 +15,15 @@ const http = require('http');
 const HOST = '127.0.0.1';
 const PORT = 8789;
 const PATHNAME = '/membership';
+const GUILD_ID = '1560691424817586247';
 const FILE =
   process.env.SPICEKIT_HANDOFF_FILE || path.join(os.homedir(), '.spicekit', 'handoff.json');
+
+function acceptablePayload(payload) {
+  if (!payload || typeof payload !== 'object') return false;
+  if (payload.guild !== GUILD_ID || !payload.loginId) return false;
+  return payload.ok === true || payload.reason === 'not_in_server';
+}
 
 function allowedOrigin(origin) {
   if (!origin) return true;
@@ -35,7 +42,7 @@ function readHandoff() {
   try {
     const text = fs.readFileSync(FILE, 'utf8').replace(/^\uFEFF/, '');
     const data = JSON.parse(text);
-    if (!data || typeof data !== 'object' || !data.payload || data.payload.ok !== true) return null;
+    if (!data || typeof data !== 'object' || !acceptablePayload(data.payload)) return null;
     if (!(Date.parse(data.expiresAt || '') > Date.now())) return null;
     return data;
   } catch {

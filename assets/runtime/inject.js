@@ -314,7 +314,7 @@
   let lastRaw = null;
   let trackTimer = null;
 
-  api.version = '0.28.5';
+  api.version = '0.28.6';
   api.catalog = catalog;
 
   /* ---------- toast ---------- */
@@ -899,23 +899,23 @@
     }
     return {
       title: 'Verify your Discord membership',
-      lead: 'spicekit only works for members of the spicekit Discord server. Sign in with Discord on this PC to unlock Spotify.',
+      lead: 'spicekit only works for members of the spicekit Discord server. Join the server first, then authorize with Discord to unlock Spotify.',
       steps: [
         '<li><span class="sk-mem-n">1</span><div class="sk-mem-step">',
-        '<b>Join the spicekit Discord server</b>',
+        '<b>Join the Discord server first</b>',
         '<span>Use the invite <a href="' + MEMBER_INVITE + '" target="_blank" rel="noopener">discord.gg/u6jFsJWPB8</a> if you are not in it yet. Membership is free.</span>',
         '</div></li>',
         '<li><span class="sk-mem-n">2</span><div class="sk-mem-step">',
-        '<b>Run this in PowerShell</b>',
+        '<b>Authorize with Discord</b>',
         '<div class="sk-mem-cmd"><code>spicekit login</code><button type="button" data-member="copy">Copy</button></div>',
         '<span>Press the Windows key, type PowerShell, open it, paste the command and press Enter. Your browser opens Discord to approve the check.</span>',
         '</div></li>',
         '<li><span class="sk-mem-n">3</span><div class="sk-mem-step">',
-        '<b>Authorize and unlock</b>',
-        '<span>After Discord confirms you are in, Spotify unlocks automatically. If it is still locked, click <em>Check authorization</em> below - no restart needed.</span>',
+        '<b>Check server membership and unlock</b>',
+        '<span>After Discord confirms you are in the server, Spotify unlocks automatically. If it is still locked, click <em>Check authorization</em> below - no restart needed.</span>',
         '</div></li>',
       ].join(''),
-      showJoin: false,
+      showJoin: true,
       retry: 'Check authorization',
       action: 'handoff',
     };
@@ -984,7 +984,7 @@
           );
           freshStatus.textContent = hasSavedLogin && memberReason && memberReason !== 'not_logged_in'
             ? memberUiMessage(memberReason)
-            : 'No new authorization found yet. Run "spicekit login" and authorize, then click Check authorization again.';
+            : 'Not authorized yet. Join the Discord server first, then run "spicekit login" to authorize, and click Check authorization again.';
           freshStatus.className = 'sk-mem-status bad';
         }
       });
@@ -1290,13 +1290,26 @@
       } catch {
         payload = null;
       }
-      if (!payload || payload.ok !== true || payload.guild !== MEMBER_GUILD) return false;
+      if (!payload || payload.guild !== MEMBER_GUILD || !payload.loginId) return false;
       const rec = normalizeMemberRecord(payload);
-      if (!membershipRecordOk(rec)) return false;
       const baked = normalizeMemberRecord(window.__spicekitMember || null);
       const bakedAt = memberTime(baked.updatedAt || baked.checkedAt);
       const recAt = memberTime(rec.updatedAt || rec.checkedAt);
       if (!(recAt > bakedAt)) return false;
+
+      if (rec.ok !== true) {
+        // A fresh login checked the server first and found the account is not
+        // a member yet. Switch the running lock screen to the join flow
+        // immediately (keeping the saved tokens so "I joined - check again"
+        // can verify membership without authorizing again).
+        if (rec.reason !== 'not_in_server') return false;
+        const currentAt = memberTime(api.member && (api.member.updatedAt || api.member.checkedAt));
+        if (currentAt >= recAt) return false;
+        failMembership(rec, 'not_in_server', recAt || Date.now());
+        return false;
+      }
+
+      if (!membershipRecordOk(rec)) return false;
       api.member = rec;
       api.settings.set(MEMBER_LOCAL_KEY, rec);
       memberLocked = false;
