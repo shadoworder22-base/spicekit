@@ -99,16 +99,12 @@ the server.
 
 **How it behaves on a PC:**
 
-- `spicekit login` checks first whether the PC already has a saved Discord
-  login. If it does, it asks Discord about server membership first and unlocks
-  without opening the authorization page again. Only when there is no saved
-  login (or it expired) does it open Discord in the browser. Tokens are saved
-  to `%USERPROFILE%\.spicekit\discord.json`; `spicekit logout` forgets them.
-- If the account is not in the server yet, `spicekit login` updates the open
-  Spotify lock screen to the join step, keeping the saved login so
-  **I joined - check again** verifies server membership and unlocks without
-  authorizing again. Running `spicekit login` again after joining also checks
-  the server first without re-authorizing.
+- New Discord authorization is saved only when the authorized account is a
+  member of the server. If the account is not in the server yet, the
+  authorization is revoked and not saved: join the server first, then run
+  `spicekit login` again to authorize. Existing members whose saved login is
+  still valid unlock by checking server membership first without reopening the
+  authorization page.
 - If Spotify is already open and locked, `spicekit login` writes the new login
   to a short-lived localhost handoff helper (15 minutes) and never closes or
   restarts Spotify. An open, locked Spotify picks it up automatically; if it is
@@ -456,7 +452,7 @@ Drop a `.js` file into `assets/extensions/`. It runs after `inject.js`, so
 ## Runtime API (`window.SpiceKit`)
 
 ```js
-SpiceKit.version                 // "0.28.6"
+SpiceKit.version                 // "0.28.7"
 SpiceKit.catalog                 // { activeTheme, themes[], extensions[] }
 
 // lifecycle

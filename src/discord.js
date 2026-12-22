@@ -582,28 +582,52 @@ function login(options = {}) {
           checkedAt: new Date(now).toISOString(),
           validUntil: new Date(now + (ok ? OFFLINE_GRACE_MS : 0)).toISOString(),
         });
-        if (ok) delete record.reason;
-        else record.reason = 'not_in_server';
-        writeAuth(record);
-
-        if (record.ok) {
+        if (ok) {
+          delete record.reason;
+          writeAuth(record);
           replyPage(
             res,
             200,
             'Verified - you are in',
             'spicekit is unlocked. Close this tab and switch back to Spotify - click <em>Check authorization</em> if it is still locked. No restart needed.'
           );
-        } else {
-          replyPage(
-            res,
-            200,
-            'Not in the server yet',
-            'Join <a href="' +
-              INVITE +
-              '">the spicekit Discord</a>, then click <strong>I joined - check again</strong> in Spotify. Running <code>spicekit login</code> again also checks the server first without asking you to authorize again.'
-          );
+          finish(null, record);
+          return;
         }
-        finish(null, record);
+
+        // Authorization is accepted only for members of the Discord server.
+        // A non-member must join the server first and run `spicekit login`
+        // again; do not keep or reuse their authorization.
+        record.reason = 'not_in_server';
+        clearAuth();
+        try {
+          const revokeToken = token.refresh_token || token.access_token;
+          if (revokeToken) {
+            const body = new URLSearchParams({
+              token: revokeToken,
+              token_type_hint: token.refresh_token ? 'refresh_token' : 'access_token',
+              client_id: clientId,
+            });
+            fetch(REVOKE_URL, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+              body: body.toString(),
+            }).catch(() => {
+              /* best-effort revoke */
+            });
+          }
+        } catch {
+          /* best-effort revoke */
+        }
+        replyPage(
+          res,
+          200,
+          'Join the server first',
+          'Your Discord account is not in <a href="' +
+            INVITE +
+            '">the spicekit Discord</a> yet, so the authorization was not saved. Join the server first, then run <code>spicekit login</code> again to authorize.'
+        );
+        finish(null, publicResult(record, false, 'not_in_server'));
       } catch (err) {
         replyPage(res, 500, 'Login failed', escHtml(err.message));
         finish(err);

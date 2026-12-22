@@ -144,15 +144,23 @@ switch (cmd) {
             (rec.guildName ? ` is in ${rec.guildName}.` : ' is in the spicekit server.')
         );
       } else if (rec.reason === 'not_in_server') {
+        const savedAfter = discord.readAuth();
+        const authKept = Boolean(savedAfter && (savedAfter.accessToken || savedAfter.refreshToken));
         console.log(
           `Discord account ${rec.username || rec.userId || 'this account'} is NOT in the spicekit server yet.`
         );
-        console.log(
-          `Join ${discord.INVITE}, then click "I joined - check again" in Spotify.`
-        );
-        console.log(
-          'You can also run "spicekit login" again: it checks the server first without asking you to authorize again.'
-        );
+        if (authKept) {
+          console.log(
+            `Join ${discord.INVITE}, then click "I joined - check again" in Spotify.`
+          );
+          console.log(
+            'You can also run "spicekit login" again: it checks the server first without asking you to authorize again.'
+          );
+        } else {
+          console.log(
+            `Authorization was not saved. Join ${discord.INVITE} first, then run "spicekit login" again to authorize.`
+          );
+        }
         process.exitCode = 1;
       } else {
         console.log(

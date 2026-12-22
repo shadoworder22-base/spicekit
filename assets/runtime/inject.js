@@ -314,7 +314,7 @@
   let lastRaw = null;
   let trackTimer = null;
 
-  api.version = '0.28.6';
+  api.version = '0.28.7';
   api.catalog = catalog;
 
   /* ---------- toast ---------- */
@@ -899,7 +899,7 @@
     }
     return {
       title: 'Verify your Discord membership',
-      lead: 'spicekit only works for members of the spicekit Discord server. Join the server first, then authorize with Discord to unlock Spotify.',
+      lead: 'spicekit only works for members of the spicekit Discord server. Join the server first; Discord authorization is accepted only after membership is confirmed.',
       steps: [
         '<li><span class="sk-mem-n">1</span><div class="sk-mem-step">',
         '<b>Join the Discord server first</b>',
@@ -908,7 +908,7 @@
         '<li><span class="sk-mem-n">2</span><div class="sk-mem-step">',
         '<b>Authorize with Discord</b>',
         '<div class="sk-mem-cmd"><code>spicekit login</code><button type="button" data-member="copy">Copy</button></div>',
-        '<span>Press the Windows key, type PowerShell, open it, paste the command and press Enter. Your browser opens Discord to approve the check.</span>',
+        '<span>Press the Windows key, type PowerShell, open it, paste the command and press Enter. Your browser opens Discord to approve the check. If the account is not in the server, authorization is not saved and Spotify stays locked.</span>',
         '</div></li>',
         '<li><span class="sk-mem-n">3</span><div class="sk-mem-step">',
         '<b>Check server membership and unlock</b>',
@@ -984,7 +984,7 @@
           );
           freshStatus.textContent = hasSavedLogin && memberReason && memberReason !== 'not_logged_in'
             ? memberUiMessage(memberReason)
-            : 'Not authorized yet. Join the Discord server first, then run "spicekit login" to authorize, and click Check authorization again.';
+            : 'Not authorized yet. Join the Discord server first, then run "spicekit login" to authorize. Authorization is only saved if that account is in the server.';
           freshStatus.className = 'sk-mem-status bad';
         }
       });
