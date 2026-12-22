@@ -214,6 +214,7 @@
       '#spicekit-member .sk-mem-step{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}',
       '#spicekit-member .sk-mem-step b{font-size:13.5px;font-weight:800;color:#fff}',
       '#spicekit-member .sk-mem-step span{font-size:12.5px;color:#a9adc6;line-height:1.45}',
+      '#spicekit-member .sk-mem-step a{color:#a8b3ff;text-decoration:underline}',
       '#spicekit-member .sk-mem-cmd{display:flex;align-items:center;gap:8px;margin-top:6px;flex-wrap:wrap}',
       '#spicekit-member code{font:700 14px/1 ui-monospace,Consolas,"Cascadia Mono",monospace;color:#dfe3ff;',
       'background:rgba(0,0,0,.52);border:1px solid rgba(88,101,242,.36);padding:10px 13px;border-radius:9px;',
@@ -313,7 +314,7 @@
   let lastRaw = null;
   let trackTimer = null;
 
-  api.version = '0.28.3';
+  api.version = '0.28.4';
   api.catalog = catalog;
 
   /* ---------- toast ---------- */
@@ -762,6 +763,8 @@
   const MEMBER_LOCAL_KEY = 'memberAuth';
   const MEMBER_CHECK_MS = 2 * 60 * 1000;
   const MEMBER_FOCUS_MS = 45 * 1000;
+  const MEMBER_HANDOFF_URL = 'http://127.0.0.1:8789/membership';
+  const MEMBER_HANDOFF_MS = 1500;
 
   function memberTime(value) {
     const t = Date.parse(value || '');
@@ -794,19 +797,27 @@
 
   function mergeMemberRecord() {
     const baked = normalizeMemberRecord(window.__spicekitMember || null);
-    // Only a successful login bundled by `spicekit login` can be overridden by
-    // runtime checks, and only checks from that same login session. A failure
-    // left in localStorage by an older session (or an old still-open Spotify
-    // window that was locked before the login) must never beat a fresh login.
-    if (!baked || baked.signedOut || baked.ok !== true) return baked;
     const stored = api.settings.get(MEMBER_LOCAL_KEY, null);
     if (!stored || typeof stored !== 'object' || stored.guild !== MEMBER_GUILD) return baked;
-    const bakedId = memberLoginId(baked);
-    if (!bakedId || memberLoginId(stored) !== bakedId) return baked;
     const bakedAt = memberTime(baked.updatedAt || baked.checkedAt);
     const storedAt = memberTime(stored.updatedAt || stored.checkedAt);
-    // Runtime checks persist newer state locally (including leaving the server).
-    if (storedAt > bakedAt) return normalizeMemberRecord(stored);
+    const bakedId = memberLoginId(baked);
+    const storedId = memberLoginId(stored);
+    const sameSession = Boolean(bakedId && storedId === bakedId);
+
+    if (baked.signedOut) {
+      // A login handoff can arrive while an older signed-out bundle is still
+      // running. Only a newer successful login may override it; logout writes
+      // a newer signedOut timestamp, so stale successes stay ignored.
+      if (stored.ok === true && stored.loginId && membershipRecordOk(stored) && storedAt > bakedAt) {
+        return normalizeMemberRecord(stored);
+      }
+      return baked;
+    }
+    // Within one login session, newer runtime checks win (both leaving and
+    // rejoining the server). Results from an older login session must never
+    // override the login bundled by `spicekit login`.
+    if (sameSession && storedAt > bakedAt) return normalizeMemberRecord(stored);
     return baked;
   }
 
@@ -847,7 +858,7 @@
       return 'Could not reach Discord. Check your connection and try again.';
     }
     if (reason === 'login_expired' || reason === 'not_logged_in') {
-      return 'Discord login not verified. Run "spicekit login" in PowerShell, then reload.';
+      return 'Discord login not verified. Run "spicekit login", then click "Check authorization".';
     }
     return 'Membership could not be verified yet. Try again in a moment.';
   }
@@ -897,7 +908,7 @@
       steps: [
         '<li><span class="sk-mem-n">1</span><div class="sk-mem-step">',
         '<b>Join the spicekit Discord server</b>',
-        '<span>Not in it yet? Use the <em>Join the Discord server</em> button below. Membership is free.</span>',
+        '<span>Use the invite <a href="' + MEMBER_INVITE + '" target="_blank" rel="noopener">discord.gg/u6jFsJWPB8</a> if you are not in it yet. Membership is free.</span>',
         '</div></li>',
         '<li><span class="sk-mem-n">2</span><div class="sk-mem-step">',
         '<b>Run this in PowerShell</b>',
@@ -905,13 +916,13 @@
         '<span>Press the Windows key, type PowerShell, open it, paste the command and press Enter. Your browser opens Discord to approve the check.</span>',
         '</div></li>',
         '<li><span class="sk-mem-n">3</span><div class="sk-mem-step">',
-        '<b>Verify and unlock</b>',
-        '<span>Click the button below. If Spotify is still locked, fully quit it from the tray and reopen it.</span>',
+        '<b>Authorize and unlock</b>',
+        '<span>After Discord confirms you are in, Spotify unlocks automatically. If it is still locked, click <em>Check authorization</em> below.</span>',
         '</div></li>',
       ].join(''),
-      showJoin: true,
-      retry: 'I signed in - reload',
-      action: 'reload',
+      showJoin: false,
+      retry: 'Check authorization',
+      action: 'handoff',
     };
   }
 
@@ -950,6 +961,38 @@
       } catch {
         /* ignore */
       }
+      return;
+    }
+    if (action === 'handoff') {
+      const el = document.getElementById('spicekit-member');
+      if (!el) return;
+      btn.disabled = true;
+      btn.textContent = 'Checking...';
+      const status = el.querySelector('.sk-mem-status');
+      if (status) {
+        status.textContent = 'Checking your Discord authorization...';
+        status.className = 'sk-mem-status';
+      }
+      checkMemberAuthorization().then(function (ok) {
+        if (ok) return;
+        const live = document.getElementById('spicekit-member') || el;
+        const copy = memberReasonCopy(memberReason);
+        const freshBtn = live.querySelector('[data-member="' + copy.action + '"]');
+        if (freshBtn) {
+          freshBtn.disabled = false;
+          freshBtn.textContent = copy.retry;
+        }
+        const freshStatus = live.querySelector('.sk-mem-status');
+        if (freshStatus) {
+          const hasSavedLogin = Boolean(
+            api.member && (api.member.accessToken || api.member.refreshToken) && !api.member.signedOut
+          );
+          freshStatus.textContent = hasSavedLogin && memberReason && memberReason !== 'not_logged_in'
+            ? memberUiMessage(memberReason)
+            : 'No new authorization found yet. Run "spicekit login" and authorize, then click Check authorization again.';
+          freshStatus.className = 'sk-mem-status bad';
+        }
+      });
       return;
     }
     if (action !== 'retry') return;
@@ -1238,6 +1281,64 @@
   api.checkMembership = function () {
     return checkMembership(true);
   };
+
+  let memberHandoffBusy = false;
+  async function checkMemberHandoff() {
+    if (memberHandoffBusy || !memberLocked || api.updateRequired) return false;
+    memberHandoffBusy = true;
+    try {
+      const res = await fetch(MEMBER_HANDOFF_URL, { cache: 'no-store' });
+      if (!res || !res.ok) return false;
+      let payload = null;
+      try {
+        payload = await res.json();
+      } catch {
+        payload = null;
+      }
+      if (!payload || payload.ok !== true || payload.guild !== MEMBER_GUILD) return false;
+      const rec = normalizeMemberRecord(payload);
+      if (!membershipRecordOk(rec)) return false;
+      const baked = normalizeMemberRecord(window.__spicekitMember || null);
+      const bakedAt = memberTime(baked.updatedAt || baked.checkedAt);
+      const recAt = memberTime(rec.updatedAt || rec.checkedAt);
+      if (!(recAt > bakedAt)) return false;
+      api.member = rec;
+      api.settings.set(MEMBER_LOCAL_KEY, rec);
+      memberLocked = false;
+      memberReason = null;
+      memberOffline.value = false;
+      memberLastError = null;
+      const el = document.getElementById('spicekit-member');
+      const status = el ? el.querySelector('.sk-mem-status') : null;
+      if (status) {
+        status.textContent = 'Verified! Unlocking Spotify...';
+        status.className = 'sk-mem-status ok';
+      }
+      setTimeout(function () {
+        try {
+          location.reload();
+        } catch {
+          /* ignore */
+        }
+      }, 250);
+      return true;
+    } catch {
+      return false;
+    } finally {
+      memberHandoffBusy = false;
+    }
+  }
+
+  async function checkMemberAuthorization() {
+    const delivered = await checkMemberHandoff();
+    if (delivered) return true;
+    // No fresh CLI handoff waiting: verify the login the runtime already has.
+    const rec = api.member || {};
+    if (rec.accessToken || rec.refreshToken) {
+      return checkMembership(true);
+    }
+    return false;
+  }
 
   /* ---------- plugin gating ---------- */
   // Plugins are opt-in: nothing runs until it's switched on in the Shop.
@@ -3011,6 +3112,12 @@
   window.addEventListener('online', function () {
     if (Date.now() - memberLastCheck > 5 * 1000) checkMembership(false);
   });
+
+  // While locked, listen for a fresh `spicekit login` handed over on localhost
+  // so Spotify unlocks without the user restarting it.
+  setInterval(function () {
+    if (memberLocked && !memberChecking) checkMemberHandoff();
+  }, MEMBER_HANDOFF_MS);
 
   // Spotify renders its shell shortly after load, so give it a beat.
   if (document.readyState === 'complete' || document.readyState === 'interactive') {

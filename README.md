@@ -102,6 +102,12 @@ the server.
 - `spicekit login` opens Discord in the browser, verifies membership, and saves
   tokens to `%USERPROFILE%\.spicekit\discord.json`. `spicekit logout`
   forgets them.
+- If Spotify is already open and locked, `spicekit login` hands the new login
+  straight to the running client over a short-lived localhost connection, so
+  Spotify unlocks automatically without being reopened. If the client cannot
+  pick it up, `spicekit login` restarts Spotify automatically (pass
+  `--no-restart` to disable that fallback). The lock screen also has a
+  **Check authorization** button for re-checking after a login.
 - `spicekit apply`, `spicekit update` and `spicekit reinstall` refuse to patch
   unless the account is verified as a server member.
 - The Spotify runtime re-checks membership on launch, when Spotify regains
@@ -110,8 +116,11 @@ the server.
   stock, plugins stop, music pauses, and a full-screen blue **Members only**
   lock covers Spotify with a Join Discord button and a check-again button.
 - Rejoining the server and clicking **I joined - check again** unlocks Spotify
-  again. A short offline grace period (24 hours since the last successful
-  check) keeps members working through temporary network outages.
+  again. On the sign-in screen, **Check authorization** verifies both a fresh
+  `spicekit login` handoff and the Discord login already saved on the PC, and
+  never sends an already-authorized user to the join screen.
+- A short offline grace period (24 hours since the last successful check) keeps
+  members working through temporary network outages.
 - The installer runs `spicekit login` automatically before patching.
 
 This is a client-side gate: it keeps ordinary users to the server and locks
@@ -440,7 +449,7 @@ Drop a `.js` file into `assets/extensions/`. It runs after `inject.js`, so
 ## Runtime API (`window.SpiceKit`)
 
 ```js
-SpiceKit.version                 // "0.28.3"
+SpiceKit.version                 // "0.28.4"
 SpiceKit.catalog                 // { activeTheme, themes[], extensions[] }
 
 // lifecycle
