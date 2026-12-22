@@ -102,12 +102,12 @@ the server.
 - `spicekit login` opens Discord in the browser, verifies membership, and saves
   tokens to `%USERPROFILE%\.spicekit\discord.json`. `spicekit logout`
   forgets them.
-- If Spotify is already open and locked, `spicekit login` hands the new login
-  straight to the running client over a short-lived localhost connection, so
-  Spotify unlocks automatically without being reopened. If the client cannot
-  pick it up, `spicekit login` restarts Spotify automatically (pass
-  `--no-restart` to disable that fallback). The lock screen also has a
-  **Check authorization** button for re-checking after a login.
+- If Spotify is already open and locked, `spicekit login` writes the new login
+  to a short-lived localhost handoff helper (15 minutes) and never closes or
+  restarts Spotify. An open, locked Spotify picks it up automatically; if it is
+  still locked, press **Check authorization** on the lock screen to apply the
+  saved login immediately, without reopening Spotify. The helper stops on
+  logout or when the handoff expires.
 - `spicekit apply`, `spicekit update` and `spicekit reinstall` refuse to patch
   unless the account is verified as a server member.
 - The Spotify runtime re-checks membership on launch, when Spotify regains
@@ -449,7 +449,7 @@ Drop a `.js` file into `assets/extensions/`. It runs after `inject.js`, so
 ## Runtime API (`window.SpiceKit`)
 
 ```js
-SpiceKit.version                 // "0.28.4"
+SpiceKit.version                 // "0.28.5"
 SpiceKit.catalog                 // { activeTheme, themes[], extensions[] }
 
 // lifecycle

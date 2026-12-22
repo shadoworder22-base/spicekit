@@ -314,7 +314,7 @@
   let lastRaw = null;
   let trackTimer = null;
 
-  api.version = '0.28.4';
+  api.version = '0.28.5';
   api.catalog = catalog;
 
   /* ---------- toast ---------- */
@@ -805,18 +805,13 @@
     const storedId = memberLoginId(stored);
     const sameSession = Boolean(bakedId && storedId === bakedId);
 
-    if (baked.signedOut) {
-      // A login handoff can arrive while an older signed-out bundle is still
-      // running. Only a newer successful login may override it; logout writes
-      // a newer signedOut timestamp, so stale successes stay ignored.
-      if (stored.ok === true && stored.loginId && membershipRecordOk(stored) && storedAt > bakedAt) {
-        return normalizeMemberRecord(stored);
-      }
-      return baked;
+    // A successful login handed over by `spicekit login` (or a newer runtime
+    // check after rejoining) wins over any older bundled state, including an
+    // older failed login. Stale failures from a previous login session must
+    // never override the fresh login bundled on disk.
+    if (stored.ok === true && stored.loginId && membershipRecordOk(stored) && storedAt > bakedAt) {
+      return normalizeMemberRecord(stored);
     }
-    // Within one login session, newer runtime checks win (both leaving and
-    // rejoining the server). Results from an older login session must never
-    // override the login bundled by `spicekit login`.
     if (sameSession && storedAt > bakedAt) return normalizeMemberRecord(stored);
     return baked;
   }
@@ -917,7 +912,7 @@
         '</div></li>',
         '<li><span class="sk-mem-n">3</span><div class="sk-mem-step">',
         '<b>Authorize and unlock</b>',
-        '<span>After Discord confirms you are in, Spotify unlocks automatically. If it is still locked, click <em>Check authorization</em> below.</span>',
+        '<span>After Discord confirms you are in, Spotify unlocks automatically. If it is still locked, click <em>Check authorization</em> below - no restart needed.</span>',
         '</div></li>',
       ].join(''),
       showJoin: false,

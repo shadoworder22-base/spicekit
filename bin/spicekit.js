@@ -59,7 +59,6 @@ usage:
 login options:
   --client-id <id>                Discord application ID (saved after first use)
   --no-browser                    print the authorization URL instead of opening it
-  --no-restart                    do not auto-restart Spotify if unlock handoff fails
 
 apply options:
   --theme <name>                  theme from assets/themes (default: default)
@@ -110,7 +109,6 @@ switch (cmd) {
   }
 
   case 'login': {
-    const before = discord.status();
     discord
       .login({ clientId: opt('--client-id', ''), noBrowser: has('--no-browser') })
       .then(async (rec) => {
@@ -138,39 +136,42 @@ switch (cmd) {
           console.log(`Could not update the patched Spotify bundle: ${err.message}`);
           console.log('Close Spotify and run "spicekit apply" again.');
         }
-        // A locked, already-patched Spotify can pick up the new login over a
-        // short-lived localhost handoff without being restarted. If it cannot
-        // (older runtime or a blocked local request), restart it for the user.
-        if (!rec.ok) return;
+        // Hand the verified login to an already-running Spotify over a
+        // short-lived localhost helper. Never close or restart Spotify: if it
+        // misses the automatic pickup, the lock screen's "Check authorization"
+        // button applies the pending login immediately.
+        if (!rec.ok) {
+          handoff.clearHandoff();
+          return;
+        }
         let st = null;
         try {
           st = patcher.status();
         } catch {
           st = null;
         }
-        if (!st || !st.patched) return;
+        if (!st || !st.patched) {
+          handoff.clearHandoff();
+          return;
+        }
         const payload = discord.membershipPayload(discord.readAuth());
-        if (!payload || payload.ok !== true) return;
+        if (!payload || payload.ok !== true) {
+          handoff.clearHandoff();
+          return;
+        }
         try {
-          // Even if the saved login was already valid, the running Spotify may
-          // be locked over an old failure (for example after leaving and
-          // rejoining). A locked runtime polls for this handoff, so try it
-          // without forcing a restart of an already-unlocked client.
-          const r = await handoff.unlockRunningSpotify(payload, {
-            noRestart: has('--no-restart') || before.member,
-            timeoutMs: before.member ? 3000 : 4500,
-          });
+          const r = await handoff.notifyLogin(payload, { timeoutMs: 3500 });
           if (r.delivered) {
             console.log('Spotify unlocked automatically - no restart needed.');
-          } else if (r.restarted) {
-            console.log('Spotify restarted with the new login.');
           } else if (r.running) {
-            if (!before.member) console.log('Restart Spotify to apply the new login.');
+            console.log(
+              'Spotify is still open. If it is locked, click "Check authorization" in Spotify - no restart needed.'
+            );
           } else {
             console.log('Open Spotify to use the new login.');
           }
         } catch (err) {
-          console.log(`Note: could not unlock Spotify automatically: ${err.message}`);
+          console.log(`Note: could not hand the login to Spotify: ${err.message}`);
         }
       })
       .catch((err) => {
@@ -181,6 +182,7 @@ switch (cmd) {
   }
 
   case 'logout': {
+    handoff.clearHandoff();
     discord.logout();
     try {
       const sync = patcher.syncMembership();

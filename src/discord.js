@@ -87,6 +87,7 @@ function loginIdFor(rec) {
 function clearAuth() {
   try {
     fs.rmSync(AUTH_FILE, { force: true });
+    fs.rmSync(path.join(DATA_DIR, 'handoff.json'), { force: true });
     return true;
   } catch {
     return false;

@@ -1,23 +1,30 @@
 'use strict';
 
 /**
- * Push a fresh Discord login into an already-running Spotify.
+ * Hand a fresh Discord login to an already-running, locked Spotify.
  *
  * The Spotify renderer polls http://127.0.0.1:8789/membership while it is
- * locked. `spicekit login` serves the new membership payload on that address
- * for a few seconds, so the open client can unlock without a manual restart.
- * If the client does not pick it up (for example an older runtime), we fall
- * back to restarting Spotify automatically.
+ * locked and the lock screen's "Check authorization" button fetches the same
+ * address. `spicekit login` writes the verified payload to a short-lived
+ * handoff file and starts a tiny detached localhost server that serves it.
+ * That way an open, locked Spotify can unlock immediately (or when the user
+ * presses the button) without ever closing or restarting the Spotify app.
  */
 
-const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const { spawn } = require('child_process');
 const { isSpotifyRunning } = require('./spotify');
-const { stopSpotify, launchSpotify } = require('./update');
+const discord = require('./discord');
 
 const HOST = '127.0.0.1';
 const PORT = 8789;
 const PATH = '/membership';
-const PICKUP_TIMEOUT_MS = 4500;
+const HANDOFF_FILE = path.join(path.dirname(discord.AUTH_FILE), 'handoff.json');
+const DEFAULT_TTL_MS = 15 * 60 * 1000;
+const PICKUP_TIMEOUT_MS = 3500;
+const SERVER_SCRIPT = path.join(__dirname, 'handoff-server.js');
 
 function allowedOrigin(origin) {
   if (!origin) return true; // local tools / non-browser clients
@@ -32,75 +39,118 @@ function allowedOrigin(origin) {
   }
 }
 
-function waitForPickup(payload, timeoutMs) {
-  return new Promise((resolve) => {
-    let done = false;
-    let timer = null;
-    const server = http.createServer((req, res) => {
-      const origin = String(req.headers.origin || '');
-      const pathname = String(req.url || '').split('?')[0];
-      if (req.method !== 'GET' || pathname !== PATH) {
-        res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-        res.end('not found');
-        return;
-      }
-      if (!allowedOrigin(origin)) {
-        res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
-        res.end('forbidden');
-        return;
-      }
-      const headers = {
-        'Content-Type': 'application/json; charset=utf-8',
-        'Cache-Control': 'no-store',
-      };
-      if (origin) {
-        headers['Access-Control-Allow-Origin'] = origin;
-        headers.Vary = 'Origin';
-      }
-      res.writeHead(200, headers);
-      res.end(JSON.stringify(payload), () => finish(true));
-    });
+function readHandoff() {
+  try {
+    const text = fs.readFileSync(HANDOFF_FILE, 'utf8').replace(/^\uFEFF/, '');
+    const data = JSON.parse(text);
+    if (!data || typeof data !== 'object' || !data.payload || data.payload.ok !== true) return null;
+    if (!(Date.parse(data.expiresAt || '') > Date.now())) return null;
+    return data;
+  } catch {
+    return null;
+  }
+}
 
-    function finish(delivered) {
-      if (done) return;
-      done = true;
-      clearTimeout(timer);
-      try {
-        server.close();
-      } catch {
-        /* ignore */
-      }
-      resolve(delivered);
+function writeHandoff(data) {
+  fs.mkdirSync(path.dirname(HANDOFF_FILE), { recursive: true });
+  const tmp = HANDOFF_FILE + '.' + process.pid + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(data, null, 2), { mode: 0o600 });
+  try {
+    fs.renameSync(tmp, HANDOFF_FILE);
+  } catch {
+    try {
+      fs.rmSync(HANDOFF_FILE, { force: true });
+    } catch {
+      /* ignore */
     }
+    fs.renameSync(tmp, HANDOFF_FILE);
+  }
+}
 
-    server.on('error', () => finish(false));
-    server.listen(PORT, HOST, () => {
-      timer = setTimeout(() => finish(false), timeoutMs || PICKUP_TIMEOUT_MS);
+function publishHandoff(payload, options = {}) {
+  if (!payload || payload.ok !== true) return null;
+  const now = Date.now();
+  const ttl = Number(options.ttlMs) > 0 ? Number(options.ttlMs) : DEFAULT_TTL_MS;
+  const data = {
+    nonce: crypto.randomBytes(12).toString('hex'),
+    createdAt: new Date(now).toISOString(),
+    expiresAt: new Date(now + ttl).toISOString(),
+    payload,
+  };
+  writeHandoff(data);
+  return data;
+}
+
+function clearHandoff() {
+  try {
+    fs.rmSync(HANDOFF_FILE, { force: true });
+  } catch {
+    /* ignore */
+  }
+}
+
+function ensureHandoffServer() {
+  try {
+    const child = spawn(process.execPath, [SERVER_SCRIPT], {
+      detached: true,
+      stdio: 'ignore',
+      windowsHide: true,
+      env: Object.assign({}, process.env, { SPICEKIT_HANDOFF_FILE: HANDOFF_FILE }),
     });
+    child.on('error', () => {});
+    child.unref();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function waitForDelivery(nonce, timeoutMs) {
+  const deadline = Date.now() + timeoutMs;
+  return new Promise((resolve) => {
+    const check = () => {
+      const data = readHandoff();
+      if (data && data.nonce === nonce && data.deliveredAt) return resolve(true);
+      if (Date.now() >= deadline) return resolve(false);
+      setTimeout(check, 150);
+    };
+    check();
   });
 }
 
 /**
- * Try to hand the login to the running client. Returns:
- *   { running, delivered, restarted }
- * `delivered` means Spotify fetched the new login and will unlock itself.
- * When it cannot, Spotify is restarted unless `noRestart` is set.
+ * Publish a verified login for the running Spotify and give it a moment to
+ * pick it up. Never closes or restarts Spotify. Returns:
+ *   { running, delivered, pending }
+ * `pending` means the localhost helper is still listening so the user can
+ * press "Check authorization" on the lock screen later.
  */
-async function unlockRunningSpotify(payload, options = {}) {
+async function notifyLogin(payload, options = {}) {
   if (!payload || payload.ok !== true) {
-    return { running: isSpotifyRunning(), delivered: false, restarted: false };
+    return { running: isSpotifyRunning(), delivered: false, pending: false };
   }
-  if (!isSpotifyRunning()) {
-    return { running: false, delivered: false, restarted: false };
+  const running = isSpotifyRunning();
+  if (!running) {
+    clearHandoff();
+    return { running: false, delivered: false, pending: false };
   }
-
-  const delivered = await waitForPickup(payload, options.timeoutMs || PICKUP_TIMEOUT_MS);
-  if (delivered) return { running: true, delivered: true, restarted: false };
-  if (options.noRestart) return { running: true, delivered: false, restarted: false };
-
-  stopSpotify();
-  launchSpotify();
-  return { running: true, delivered: false, restarted: true };
+  const data = publishHandoff(payload, { ttlMs: options.ttlMs });
+  if (!data) return { running: true, delivered: false, pending: false };
+  ensureHandoffServer();
+  const delivered = await waitForDelivery(data.nonce, options.timeoutMs || PICKUP_TIMEOUT_MS);
+  return { running: true, delivered, pending: !delivered && Boolean(readHandoff()) };
 }
 
-module.exports = { unlockRunningSpotify, PORT, PATH };
+module.exports = {
+  notifyLogin,
+  publishHandoff,
+  clearHandoff,
+  readHandoff,
+  ensureHandoffServer,
+  waitForDelivery,
+  allowedOrigin,
+  HANDOFF_FILE,
+  HOST,
+  PORT,
+  PATH,
+};
