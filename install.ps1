@@ -2,8 +2,9 @@
 #
 #   iwr -useb https://raw.githubusercontent.com/shadoworder22-base/spicekit/main/install.ps1 | iex
 #
-# Downloads spicekit, gets Node.js 18+ if it is missing, applies the patch and
-# launches Spotify. Re-run any time to update; it is safe to run again.
+# Downloads spicekit, gets Node.js 18+ if it is missing, verifies Discord
+# server membership with a browser sign-in, applies the patch and launches
+# Spotify. Re-run any time to update; it is safe to run again.
 
 [CmdletBinding()]
 param(
@@ -19,6 +20,7 @@ param(
 )
 
 $ExplicitZip = $ZipUrl
+$DiscordInvite = 'https://discord.gg/u6jFsJWPB8'
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -395,6 +397,13 @@ from the tray, then run the same command again.
   if ($SkipApply) {
     Say 'skipping the Spotify patch (-SkipApply)'
   } else {
+    Say 'verifying Discord server membership'
+    Write-Host '  a browser window will open so you can approve the Discord check.' -ForegroundColor DarkGray
+    & $node (Join-Path $InstallDir 'bin\spicekit.js') login
+    if ($LASTEXITCODE -ne 0) {
+      throw "Discord membership check failed. Join $($DiscordInvite) and run the installer again (or run 'spicekit login' then 'spicekit apply')."
+    }
+
     if (Get-Process Spotify -ErrorAction SilentlyContinue) {
       Say 'closing Spotify'
       Stop-Process -Name Spotify -Force -ErrorAction SilentlyContinue

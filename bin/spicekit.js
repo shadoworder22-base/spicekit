@@ -5,6 +5,7 @@ const patcher = require('../src/patcher');
 const updater = require('../src/update');
 const uninstaller = require('../src/uninstall');
 const reinstaller = require('../src/reinstall');
+const discord = require('../src/discord');
 
 const argv = process.argv.slice(2);
 const cmd = argv[0] || 'help';
@@ -15,6 +16,18 @@ function has(flag) {
 function opt(flag, fallback) {
   const i = argv.indexOf(flag);
   return i >= 0 && argv[i + 1] ? argv[i + 1] : fallback;
+}
+
+function memberSummary(m) {
+  if (!m || !m.linked) return 'not logged in - run "spicekit login"';
+  if (m.member) {
+    return 'verified' + (m.username ? ` (${m.username})` : '') + (m.checkedAt ? ` at ${m.checkedAt}` : '');
+  }
+  const why = m.reason || 'not_in_server';
+  if (why === 'not_in_server') return 'locked - Discord account is not in the server';
+  if (why === 'offline') return 'locked - could not reach Discord';
+  if (why === 'login_expired') return 'locked - Discord login expired, run "spicekit login"';
+  return `locked - ${why}`;
 }
 
 function print(obj) {
@@ -28,8 +41,12 @@ function help() {
   console.log(`
 spicekit - theming + extension injector for Spotify desktop
 
+spicekit is only available to members of the spicekit Discord server.
+
 usage:
-  spicekit status                 show install path, patch state, backup
+  spicekit status                 show install path, patch state, backup, membership
+  spicekit login                  sign in with Discord and verify server membership
+  spicekit logout                 forget the saved Discord login
   spicekit apply [options]        inject theme + extensions into Spotify
   spicekit update [options]       fetch the latest release, re-apply it, restart Spotify
   spicekit reinstall              restore the original bundle and apply again
@@ -37,6 +54,10 @@ usage:
   spicekit restore                restore the pristine client
   spicekit themes                 list available themes
   spicekit extensions             list available extensions
+
+login options:
+  --client-id <id>                Discord application ID (saved after first use)
+  --no-browser                    print the authorization URL instead of opening it
 
 apply options:
   --theme <name>                  theme from assets/themes (default: default)
@@ -80,32 +101,96 @@ switch (cmd) {
       backup: s.backupExists,
       theme: s.state.theme || '(none)',
       extensions: s.state.extensions || [],
+      discord: memberSummary(s.member),
       windowsUser: s.redirected ? `${s.windowsUser} (different Windows user)` : s.windowsUser,
     });
     break;
   }
 
-  case 'apply': {
+  case 'login': {
+    discord
+      .login({ clientId: opt('--client-id', ''), noBrowser: has('--no-browser') })
+      .then((rec) => {
+        if (rec.ok) {
+          console.log(
+            `Discord verified: ${rec.username || rec.userId || 'account'}` +
+              (rec.guildName ? ` is in ${rec.guildName}.` : ' is in the spicekit server.')
+          );
+        } else {
+          console.log(
+            `Discord login saved for ${rec.username || rec.userId || 'this account'}, but it is NOT in the spicekit server yet.`
+          );
+          console.log(`Join ${discord.INVITE}, then run "spicekit login" again.`);
+          process.exitCode = 1;
+        }
+        try {
+          const sync = patcher.syncMembership();
+          if (sync.updated) {
+            console.log('Updated the Spotify bundle. Restart Spotify to apply it.');
+          } else if (sync.reason && !/not applied yet/i.test(sync.reason)) {
+            console.log(`Note: ${sync.reason}`);
+          }
+        } catch (err) {
+          console.log(`Could not update the patched Spotify bundle: ${err.message}`);
+          console.log('Close Spotify and run "spicekit apply" again.');
+        }
+      })
+      .catch((err) => {
+        console.error(err.message);
+        process.exitCode = 1;
+      });
+    break;
+  }
+
+  case 'logout': {
+    discord.logout();
     try {
-      const r = patcher.apply({
-        theme: opt('--theme', 'default'),
-        readonly: has('--readonly'),
-        force: has('--force'),
-      });
-      console.log('patched. restart Spotify to load spicekit.');
-      print({
-        mode: r.mode,
-        appsDir: r.appsDir,
-        bundle: r.spaPath || r.xpuiDir,
-        theme: r.theme,
-        extensions: r.extensions,
-        entry: r.entry,
-        readonly: r.readonly,
-      });
+      const sync = patcher.syncMembership();
+      if (sync.updated) console.log('Spotify was locked. Restart it to see the lock screen.');
     } catch (err) {
-      console.error('apply failed:', err.message);
-      process.exitCode = 1;
+      console.log(`Note: could not update the patched Spotify bundle: ${err.message}`);
     }
+    console.log('Logged out of Discord. Run "spicekit login" to unlock spicekit again.');
+    break;
+  }
+
+  case 'apply': {
+    discord
+      .verify()
+      .then((member) => {
+        if (!member.ok) {
+          console.error('apply failed: ' + memberSummary(member));
+          if (member.reason === 'not_in_server' || !member.linked) {
+            console.error(`Join ${discord.INVITE} and run "spicekit login" first.`);
+          }
+          process.exitCode = 1;
+          return;
+        }
+        try {
+          const r = patcher.apply({
+            theme: opt('--theme', 'default'),
+            readonly: has('--readonly'),
+            force: has('--force'),
+          });
+          console.log('patched. restart Spotify to load spicekit.');
+          print({
+            mode: r.mode,
+            appsDir: r.appsDir,
+            bundle: r.spaPath || r.xpuiDir,
+            theme: r.theme,
+            extensions: r.extensions,
+            entry: r.entry,
+            readonly: r.readonly,
+          });
+        } catch (err) {
+          console.error('apply failed:', err.message);
+          process.exitCode = 1;
+        }
+      })
+      .catch((err) => {
+        console.error('apply failed:', err.message);
+        process.exitCode = 1;
+      });
     break;
   }
 
@@ -148,19 +233,21 @@ switch (cmd) {
   }
 
   case 'reinstall': {
-    try {
-      const r = reinstaller.run({ noRestart: has('--no-restart') });
-      console.log('reinstalled.');
-      print({ theme: r.theme, extensions: r.extensions });
-      console.log(
-        r.restarted
-          ? 'Spotify restarted with the fresh patch.'
-          : 'restart Spotify to load the fresh patch.'
-      );
-    } catch (err) {
-      console.error('reinstall failed:', err.message);
-      process.exitCode = 1;
-    }
+    reinstaller
+      .run({ noRestart: has('--no-restart') })
+      .then((r) => {
+        console.log('reinstalled.');
+        print({ theme: r.theme, extensions: r.extensions });
+        console.log(
+          r.restarted
+            ? 'Spotify restarted with the fresh patch.'
+            : 'restart Spotify to load the fresh patch.'
+        );
+      })
+      .catch((err) => {
+        console.error('reinstall failed:', err.message);
+        process.exitCode = 1;
+      });
     break;
   }
 

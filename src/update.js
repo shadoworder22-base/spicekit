@@ -8,9 +8,29 @@ const https = require('https');
 const { spawn, spawnSync } = require('child_process');
 const AdmZip = require('adm-zip');
 
+const discord = require('./discord');
 const patcher = require('./patcher');
 const { isSpotifyRunning } = require('./spotify');
 const { normalizeRepo } = require('./repo');
+
+function memberMessage(member) {
+  if (!member || !member.linked) {
+    return 'spicekit requires a verified Discord account. Run `spicekit login` first (join ' +
+      discord.INVITE +
+      ').';
+  }
+  if (member.reason === 'not_in_server') {
+    return 'This Discord account is not in the spicekit server. Join ' +
+      discord.INVITE +
+      ', then run `spicekit login` and try again.';
+  }
+  if (member.reason === 'offline') {
+    return 'Could not verify your Discord membership right now. Connect to the internet and try again.';
+  }
+  return 'Your Discord login is missing or expired. Run `spicekit login` to verify you are in ' +
+    discord.INVITE +
+    ', then try again.';
+}
 
 const ROOT = path.join(__dirname, '..');
 const REPLACE_DIRS = ['assets', 'src', 'bin'];
@@ -256,6 +276,8 @@ async function run(opts = {}) {
 
   const status = patcher.status();
   if (!status.installed) throw new Error('Spotify was not found on this machine');
+  const member = await discord.verify();
+  if (!member.ok) throw new Error(memberMessage(member));
 
   const zipUrl =
     zipOverride || `https://codeload.github.com/${repo}/zip/refs/heads/${branch}`;

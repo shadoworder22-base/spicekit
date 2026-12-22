@@ -188,6 +188,56 @@
       '#spicekit-update .sk-up-fine{margin:12px 0 0;padding-top:14px;border-top:1px solid rgba(255,255,255,.07);',
       'font-size:11.5px;line-height:1.55;color:#7d7585;text-align:center}',
       '#spicekit-update .sk-up-fine code{font-size:11px;padding:2px 6px;border-radius:5px;border-color:rgba(255,255,255,.12);color:#c9c1d2;background:rgba(255,255,255,.05)}',
+      /* Discord membership gate: full-screen lock with join / login steps. */
+      'html.spicekit-member-locked,html.spicekit-member-locked body{overflow:hidden!important}',
+      '#spicekit-member{position:fixed;inset:0;width:100vw;height:100vh;margin:0;padding:28px 20px;box-sizing:border-box;',
+      'z-index:2147483646;display:flex;align-items:flex-start;justify-content:center;overflow:auto;',
+      'color:#f3f0f6;font:14px/1.55 system-ui,"Segoe UI",sans-serif;text-align:left;',
+      'background:radial-gradient(ellipse at 50% 14%,#1b2250 0%,#0b0e20 46%,#05060c 100%);',
+      'user-select:none;-webkit-user-select:none}',
+      '#spicekit-member *{box-sizing:border-box}',
+      '#spicekit-member .sk-mem-card{width:min(620px,100%);margin:auto;padding:34px 38px 28px;border-radius:22px;',
+      'background:linear-gradient(180deg,#161a3a 0%,#0d1024 100%);border:1px solid rgba(88,101,242,.42);',
+      'box-shadow:0 34px 100px rgba(0,0,0,.72),0 0 90px rgba(88,101,242,.15),inset 0 1px 0 rgba(255,255,255,.06);text-align:center}',
+      '#spicekit-member .sk-mem-kicker{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;',
+      'font:800 10.5px/1 system-ui,"Segoe UI",sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#fff;',
+      'background:linear-gradient(135deg,#5865f2,#3944c9);box-shadow:0 6px 22px rgba(88,101,242,.38)}',
+      '#spicekit-member .sk-mem-kicker::before{content:"";width:6px;height:6px;border-radius:50%;background:#fff;box-shadow:0 0 8px #fff}',
+      '#spicekit-member h1{margin:18px 0 8px;font-size:clamp(23px,3vw,30px);line-height:1.12;letter-spacing:-.025em;font-weight:800}',
+      '#spicekit-member .sk-mem-lead{margin:0 auto;max-width:500px;color:#c5c8e0;font-size:14.5px}',
+      '#spicekit-member .sk-mem-steps{list-style:none;margin:22px 0 0;padding:0;display:grid;gap:10px;text-align:left}',
+      '#spicekit-member .sk-mem-steps li{display:flex;gap:13px;align-items:flex-start;padding:13px 15px;border-radius:14px;',
+      'background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)}',
+      '#spicekit-member .sk-mem-n{flex:0 0 26px;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;',
+      'font:800 12px/1 system-ui,"Segoe UI",sans-serif;color:#fff;background:linear-gradient(135deg,#5865f2,#3944c9);',
+      'box-shadow:0 4px 14px rgba(88,101,242,.32);margin-top:1px}',
+      '#spicekit-member .sk-mem-step{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}',
+      '#spicekit-member .sk-mem-step b{font-size:13.5px;font-weight:800;color:#fff}',
+      '#spicekit-member .sk-mem-step span{font-size:12.5px;color:#a9adc6;line-height:1.45}',
+      '#spicekit-member .sk-mem-cmd{display:flex;align-items:center;gap:8px;margin-top:6px;flex-wrap:wrap}',
+      '#spicekit-member code{font:700 14px/1 ui-monospace,Consolas,"Cascadia Mono",monospace;color:#dfe3ff;',
+      'background:rgba(0,0,0,.52);border:1px solid rgba(88,101,242,.36);padding:10px 13px;border-radius:9px;',
+      'user-select:text;-webkit-user-select:text}',
+      '#spicekit-member .sk-mem-actions{display:flex;justify-content:center;align-items:center;gap:10px;margin-top:22px;flex-wrap:wrap}',
+      '#spicekit-member .sk-mem-join{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;',
+      'padding:12px 22px;border-radius:999px;background:linear-gradient(135deg,#5865f2,#4450d8);color:#fff;',
+      'font:800 13px/1 system-ui,"Segoe UI",sans-serif;box-shadow:0 10px 26px rgba(88,101,242,.3)}',
+      '#spicekit-member .sk-mem-join:hover{filter:brightness(1.12)}',
+      '#spicekit-member button{all:unset;box-sizing:border-box;cursor:pointer;padding:11px 18px;border-radius:999px;',
+      'background:rgba(255,255,255,.1);color:#f3f0f6;font:700 12.5px/1 system-ui,"Segoe UI",sans-serif;',
+      'transition:background .15s,transform .15s}',
+      '#spicekit-member button:hover{background:rgba(255,255,255,.18)}',
+      '#spicekit-member button:active{transform:translateY(1px)}',
+      '#spicekit-member button[disabled]{opacity:.6;cursor:default}',
+      '#spicekit-member .sk-mem-retry{background:linear-gradient(135deg,#5865f2,#3d49cf);color:#fff;',
+      'box-shadow:0 10px 26px rgba(88,101,242,.26)}',
+      '#spicekit-member .sk-mem-retry:hover{background:linear-gradient(135deg,#5865f2,#3d49cf);filter:brightness(1.12)}',
+      '#spicekit-member .sk-mem-status{min-height:18px;margin:10px 0 0;text-align:center;font-size:12px;font-weight:600}',
+      '#spicekit-member .sk-mem-status.bad{color:#ff9aaa}',
+      '#spicekit-member .sk-mem-status.ok{color:#8ef0b0}',
+      '#spicekit-member .sk-mem-fine{margin:14px 0 0;padding-top:14px;border-top:1px solid rgba(255,255,255,.08);',
+      'font-size:11.5px;line-height:1.55;color:#7d82a3;text-align:center}',
+      '#spicekit-member .sk-mem-fine code{font-size:11px;padding:2px 6px;border-radius:5px;border-color:rgba(255,255,255,.12);color:#c9cdea;background:rgba(255,255,255,.05)}',
     ].join('');
     (document.head || document.documentElement).appendChild(el);
   }
@@ -263,7 +313,7 @@
   let lastRaw = null;
   let trackTimer = null;
 
-  api.version = '0.27.1';
+  api.version = '0.28.0';
   api.catalog = catalog;
 
   /* ---------- toast ---------- */
@@ -640,12 +690,17 @@
   };
 
   // While locked, swallow keyboard and pointer input aimed at Spotify so the
-  // warning cannot be dismissed or bypassed. Only the update card is usable.
+  // lock cannot be dismissed or bypassed. Only the lock card is usable.
+  function guardActive() {
+    return api.updateRequired || !memberAccessOk();
+  }
   function guardKey(e) {
-    if (!api.updateRequired) return;
+    if (!guardActive()) return;
     const t = e.target;
-    const btn = t && t.closest ? t.closest('#spicekit-update [data-up]') : null;
+    const btn = t && t.closest ? t.closest('#spicekit-update [data-up], #spicekit-member [data-member]') : null;
+    const joinLink = t && t.closest ? t.closest('#spicekit-member a.sk-mem-join') : null;
     e.stopImmediatePropagation();
+    if (e.type === 'keydown' && joinLink && e.key === 'Enter') return;
     if (e.type === 'keydown' && btn && (e.key === 'Enter' || e.key === ' ')) {
       e.preventDefault();
       btn.click();
@@ -658,9 +713,9 @@
   });
 
   function guardPointer(e) {
-    if (!api.updateRequired || internalAction) return;
+    if (!guardActive() || internalAction) return;
     const t = e.target;
-    if (t && t.closest && t.closest('#spicekit-update')) return;
+    if (t && t.closest && t.closest('#spicekit-update, #spicekit-member')) return;
     e.stopImmediatePropagation();
     e.preventDefault();
   }
@@ -694,17 +749,482 @@
   document.documentElement.classList.toggle('spicekit-motion', api.motionEnabled());
 
   /* ---------- community membership ---------- */
-  // `spicekit login` verifies Discord server membership and writes
-  // membership.js next to this file. Plugins (everything except the Shop,
-  // which shows the lock screen) require a valid check.
-  const member = window.__spicekitMember || null;
-  api.member = member;
+  // spicekit only works for members of the spicekit Discord server. `spicekit
+  // login` saves OAuth tokens and writes membership.js next to this file; the
+  // runtime re-checks the account with Discord at launch, on focus and every
+  // two minutes, and locks the whole client the moment membership is gone.
+  const MEMBER_GUILD = '1560691424817586247';
+  const MEMBER_INVITE = 'https://discord.gg/u6jFsJWPB8';
+  const MEMBER_API = 'https://discord.com/api/v10';
+  const MEMBER_TOKEN_URL = 'https://discord.com/api/oauth2/token';
+  const MEMBER_GRACE_MS = 24 * 60 * 60 * 1000;
+  const MEMBER_REFRESH_SKEW_MS = 5 * 60 * 1000;
+  const MEMBER_LOCAL_KEY = 'memberAuth';
+  const MEMBER_CHECK_MS = 2 * 60 * 1000;
+  const MEMBER_FOCUS_MS = 45 * 1000;
+
+  function memberTime(value) {
+    const t = Date.parse(value || '');
+    return Number.isFinite(t) ? t : 0;
+  }
+
+  function membershipRecordOk(rec) {
+    if (!rec || rec.ok !== true) return false;
+    if (rec.guild !== MEMBER_GUILD) return false;
+    if (!rec.accessToken && !rec.refreshToken) return false;
+    return memberTime(rec.validUntil) > Date.now();
+  }
+
+  function normalizeMemberRecord(rec) {
+    if (!rec || typeof rec !== 'object') {
+      return { signedOut: true, ok: false, guild: MEMBER_GUILD, checkedAt: new Date(0).toISOString() };
+    }
+    if (rec.guild && rec.guild !== MEMBER_GUILD) {
+      return Object.assign({}, rec, { ok: false, reason: 'wrong_server' });
+    }
+    return rec;
+  }
+
+  function mergeMemberRecord() {
+    const baked = normalizeMemberRecord(window.__spicekitMember || null);
+    const stored = api.settings.get(MEMBER_LOCAL_KEY, null);
+    if (stored && typeof stored === 'object' && stored.guild === MEMBER_GUILD) {
+      const bakedAt = memberTime(baked.updatedAt || baked.checkedAt);
+      const storedAt = memberTime(stored.updatedAt || stored.checkedAt);
+      // Runtime checks persist newer state locally; a fresh `spicekit login`
+      // rewrites membership.js with a newer timestamp, so that wins instead.
+      if (storedAt > bakedAt) return normalizeMemberRecord(stored);
+    }
+    return baked;
+  }
+
+  api.member = mergeMemberRecord();
+  const memberOffline = { value: false };
+  let memberLocked = !membershipRecordOk(api.member);
+  let memberLastError = null;
+
+  function initialMemberReason(rec) {
+    if (!rec || rec.signedOut) return 'not_logged_in';
+    if (rec.guild && rec.guild !== MEMBER_GUILD) return 'wrong_server';
+    if (rec.reason) return rec.reason;
+    if (!rec.accessToken && !rec.refreshToken) return 'not_logged_in';
+    if (rec.ok === true) return 'offline';
+    return 'not_logged_in';
+  }
+
+  let memberReason = memberLocked ? initialMemberReason(api.member) : null;
+  let memberLastCheck = 0;
+  let memberChecking = false;
+
+  function memberAccessOk() {
+    return !memberLocked && membershipRecordOk(api.member);
+  }
+
   api.memberOk = function () {
-    const m = api.member;
-    if (!m || m.ok !== true) return false;
-    if (m.guild !== '1560691424817586247') return false;
-    if (m.validUntil && Date.now() > Date.parse(m.validUntil)) return false;
+    return !api.updateRequired && memberAccessOk();
+  };
+
+  api.memberRequired = true;
+  api.memberInvite = MEMBER_INVITE;
+
+  function memberUiMessage(reason) {
+    if (reason === 'not_in_server') {
+      return 'Still not in the server. Join with the button above, then try again.';
+    }
+    if (reason === 'offline') {
+      return 'Could not reach Discord. Check your connection and try again.';
+    }
+    if (reason === 'login_expired' || reason === 'not_logged_in') {
+      return 'Discord login not verified. Run "spicekit login" in PowerShell, then reload.';
+    }
+    return 'Membership could not be verified yet. Try again in a moment.';
+  }
+
+  function memberReasonCopy(reason) {
+    if (reason === 'offline') {
+      return {
+        title: 'Cannot verify Discord membership',
+        lead: 'Discord could not be reached and the last verified check has expired. Reconnect to the internet and try again.',
+        steps: [
+          '<li><span class="sk-mem-n">1</span><div class="sk-mem-step">',
+          '<b>Check your internet connection</b>',
+          '<span>spicekit needs to ask Discord whether your account is still in the server.</span>',
+          '</div></li>',
+          '<li><span class="sk-mem-n">2</span><div class="sk-mem-step">',
+          '<b>Try again</b>',
+          '<span>Click the button below to re-check your membership. If it still fails, wait a minute and try again.</span>',
+          '</div></li>',
+        ].join(''),
+        showJoin: false,
+        retry: 'Check again',
+        action: 'retry',
+      };
+    }
+    if (reason === 'not_in_server') {
+      return {
+        title: 'Join the Discord server to use spicekit',
+        lead: 'Your Discord account is not in the spicekit server right now, so Spotify is locked until you join again.',
+        steps: [
+          '<li><span class="sk-mem-n">1</span><div class="sk-mem-step">',
+          '<b>Join the spicekit Discord server</b>',
+          '<span>Click the blue button below and accept the invite with the Discord account you signed in with.</span>',
+          '</div></li>',
+          '<li><span class="sk-mem-n">2</span><div class="sk-mem-step">',
+          '<b>Come back and verify</b>',
+          '<span>Click <em>I joined - check again</em>. Spotify unlocks as soon as Discord confirms you are in the server.</span>',
+          '</div></li>',
+        ].join(''),
+        showJoin: true,
+        retry: 'I joined - check again',
+        action: 'retry',
+      };
+    }
+    return {
+      title: 'Verify your Discord membership',
+      lead: 'spicekit only works for members of the spicekit Discord server. Sign in with Discord on this PC to unlock Spotify.',
+      steps: [
+        '<li><span class="sk-mem-n">1</span><div class="sk-mem-step">',
+        '<b>Join the spicekit Discord server</b>',
+        '<span>Not in it yet? Use the <em>Join the Discord server</em> button below. Membership is free.</span>',
+        '</div></li>',
+        '<li><span class="sk-mem-n">2</span><div class="sk-mem-step">',
+        '<b>Run this in PowerShell</b>',
+        '<div class="sk-mem-cmd"><code>spicekit login</code><button type="button" data-member="copy">Copy</button></div>',
+        '<span>Press the Windows key, type PowerShell, open it, paste the command and press Enter. Your browser opens Discord to approve the check.</span>',
+        '</div></li>',
+        '<li><span class="sk-mem-n">3</span><div class="sk-mem-step">',
+        '<b>Verify and unlock</b>',
+        '<span>Click the button below. If Spotify is still locked, fully quit it from the tray and reopen it.</span>',
+        '</div></li>',
+      ].join(''),
+      showJoin: true,
+      retry: 'I signed in - reload',
+      action: 'reload',
+    };
+  }
+
+  function renderMembershipScreen(el) {
+    const copy = memberReasonCopy(memberReason);
+    el.innerHTML = [
+      '<div class="sk-mem-card">',
+      '<span class="sk-mem-kicker">Members only</span>',
+      '<h1>' + copy.title + '</h1>',
+      '<p class="sk-mem-lead">' + copy.lead + '</p>',
+      '<ol class="sk-mem-steps">' + copy.steps + '</ol>',
+      '<div class="sk-mem-actions">',
+      copy.showJoin
+        ? '<a class="sk-mem-join" href="' + MEMBER_INVITE + '" target="_blank" rel="noopener">Join the Discord server</a>'
+        : '',
+      '<button type="button" class="sk-mem-retry" data-member="' + copy.action + '">' + copy.retry + '</button>',
+      '</div>',
+      '<p class="sk-mem-status" aria-live="polite"></p>',
+      '<p class="sk-mem-fine">spicekit locks automatically if your Discord account leaves the server. Invite: <code>discord.gg/u6jFsJWPB8</code></p>',
+      '</div>',
+    ].join('');
+  }
+
+  function onMemberClick(e) {
+    const btn = e.target && e.target.closest ? e.target.closest('[data-member]') : null;
+    if (!btn) return;
+    const action = btn.getAttribute('data-member');
+    if (action === 'copy') {
+      const ok = copyText('spicekit login');
+      api.toast(ok ? 'Copied "spicekit login".' : 'Type: spicekit login');
+      return;
+    }
+    if (action === 'reload') {
+      try {
+        location.reload();
+      } catch {
+        /* ignore */
+      }
+      return;
+    }
+    if (action !== 'retry') return;
+    const el = document.getElementById('spicekit-member');
+    if (!el) return;
+    btn.disabled = true;
+    btn.textContent = 'Checking...';
+    const status = el.querySelector('.sk-mem-status');
+    if (status) {
+      status.textContent = 'Checking Discord...';
+      status.className = 'sk-mem-status';
+    }
+    checkMembership(true).then(function (ok) {
+      if (ok) return;
+      const live = document.getElementById('spicekit-member') || el;
+      const copy = memberReasonCopy(memberReason);
+      const freshBtn = live.querySelector('[data-member="' + copy.action + '"]');
+      if (freshBtn) {
+        freshBtn.disabled = false;
+        freshBtn.textContent = copy.retry;
+      }
+      const freshStatus = live.querySelector('.sk-mem-status');
+      if (freshStatus) {
+        freshStatus.textContent = memberUiMessage(memberReason);
+        freshStatus.className = 'sk-mem-status bad';
+      }
+    });
+  }
+
+  function showMembershipScreen() {
+    ensureBaseStyles();
+    let el = document.getElementById('spicekit-member');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'spicekit-member';
+      el.setAttribute('role', 'alertdialog');
+      el.setAttribute('aria-modal', 'true');
+      el.setAttribute('aria-label', 'spicekit Discord membership required');
+      el.addEventListener('click', onMemberClick);
+      (document.body || document.documentElement).appendChild(el);
+    }
+    renderMembershipScreen(el);
+  }
+
+  function lockForMembership(reason) {
+    if (reason) memberReason = reason;
+    document.documentElement.classList.add('spicekit-member-locked');
+    // Drop the live theme so the app visibly returns to plain Spotify.
+    const links = document.querySelectorAll(
+      'link[data-spicekit-theme], link[href="spicekit/theme.css"], link[href$="/spicekit/theme.css"]'
+    );
+    for (const link of links) link.remove();
+    document.documentElement.classList.remove('spicekit-deck-on');
+    const deck = document.getElementById('spicekit-deck');
+    if (deck) deck.style.display = 'none';
+    const player = document.getElementById('spicekit-player');
+    if (player) player.style.display = 'none';
+    const shopBtn = document.getElementById('spicekit-shop-btn');
+    if (shopBtn) shopBtn.style.display = 'none';
+    const shop = document.getElementById('spicekit-shop');
+    if (shop) shop.classList.remove('open');
+    try {
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    } catch {
+      /* ignore */
+    }
+    pausePlaybackForUpdate();
+    syncFx();
+    showMembershipScreen();
+  }
+
+  async function requestMemberRefresh(rec) {
+    if (!rec.refreshToken || !rec.clientId) return { failed: true, status: 0 };
+    const body = new URLSearchParams({
+      client_id: rec.clientId,
+      grant_type: 'refresh_token',
+      refresh_token: rec.refreshToken,
+    });
+    const res = await fetch(MEMBER_TOKEN_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: body.toString(),
+    });
+    if (!res.ok) return { failed: true, status: res.status };
+    let data = null;
+    try {
+      data = await res.json();
+    } catch {
+      data = null;
+    }
+    if (!data || !data.access_token) return { failed: true, status: res.status };
+    const expires = Number(data.expires_in) > 0 ? Number(data.expires_in) : 604800;
+    return {
+      rec: Object.assign({}, rec, {
+        accessToken: data.access_token,
+        refreshToken: data.refresh_token || rec.refreshToken,
+        tokenExpiresAt: new Date(Date.now() + expires * 1000).toISOString(),
+        scope: data.scope || rec.scope || null,
+      }),
+    };
+  }
+
+  async function fetchMemberState(token) {
+    const headers = { Authorization: 'Bearer ' + token };
+    const res = await fetch(MEMBER_API + '/users/@me/guilds/' + MEMBER_GUILD + '/member', {
+      headers: headers,
+      cache: 'no-store',
+    });
+    if (res.status === 200) {
+      try {
+        await res.json();
+      } catch {
+        /* body not needed */
+      }
+      return { status: 200, member: true };
+    }
+    if (res.status === 404) return { status: 200, member: false };
+    if (res.status === 401) return { status: 401, member: false };
+    if (res.status === 403) {
+      // Older tokens may lack guilds.members.read but still have the guild
+      // list scope. Fall back to checking the account's guilds list.
+      const gr = await fetch(MEMBER_API + '/users/@me/guilds', {
+        headers: headers,
+        cache: 'no-store',
+      });
+      if (gr.status === 401 || gr.status === 403) return { status: 401, member: false };
+      if (!gr.ok) throw new Error('Discord guild list HTTP ' + gr.status);
+      let list = null;
+      try {
+        list = await gr.json();
+      } catch {
+        list = null;
+      }
+      if (!Array.isArray(list)) throw new Error('Discord returned an invalid guild list');
+      const guild = list.find(function (g) {
+        return g && g.id === MEMBER_GUILD;
+      });
+      return { status: 200, member: Boolean(guild), guildName: guild && guild.name ? guild.name : null };
+    }
+    throw new Error('Discord API HTTP ' + res.status);
+  }
+
+  function succeedMembership(rec, guildName, now) {
+    const wasLocked = memberLocked || !membershipRecordOk(api.member);
+    const next = Object.assign({}, rec, {
+      ok: true,
+      guild: MEMBER_GUILD,
+      guildName: guildName || rec.guildName || null,
+      checkedAt: new Date(now).toISOString(),
+      validUntil: new Date(now + MEMBER_GRACE_MS).toISOString(),
+      updatedAt: new Date(now).toISOString(),
+    });
+    delete next.reason;
+    delete next.signedOut;
+    api.member = next;
+    api.settings.set(MEMBER_LOCAL_KEY, next);
+    memberLocked = false;
+    memberReason = null;
+    memberOffline.value = false;
+    memberLastError = null;
+    if (wasLocked) {
+      const el = document.getElementById('spicekit-member');
+      const status = el ? el.querySelector('.sk-mem-status') : null;
+      if (status) {
+        status.textContent = 'Verified! Unlocking Spotify...';
+        status.className = 'sk-mem-status ok';
+      }
+      // Plugins were skipped while locked; reload so they start normally.
+      setTimeout(function () {
+        try {
+          location.reload();
+        } catch {
+          /* ignore */
+        }
+      }, 350);
+    }
     return true;
+  }
+
+  function failMembership(rec, reason, now) {
+    const wasLocked = memberLocked || !membershipRecordOk(api.member);
+    const next = Object.assign({}, rec, {
+      ok: false,
+      guild: MEMBER_GUILD,
+      reason: reason,
+      checkedAt: new Date(now).toISOString(),
+      validUntil: new Date(now).toISOString(),
+      updatedAt: new Date(now).toISOString(),
+    });
+    delete next.signedOut;
+    api.member = next;
+    api.settings.set(MEMBER_LOCAL_KEY, next);
+    memberLocked = true;
+    memberReason = reason;
+    memberOffline.value = false;
+    if (!wasLocked) {
+      // Verified before, so plugins may already be running: lock now and
+      // reload so they stop completely.
+      lockForMembership(reason);
+      setTimeout(function () {
+        try {
+          location.reload();
+        } catch {
+          /* ignore */
+        }
+      }, 120);
+    } else if (document.getElementById('spicekit-member')) {
+      renderMembershipScreen(document.getElementById('spicekit-member'));
+    }
+    return false;
+  }
+
+  function offlineMembership(rec, err, now, manual) {
+    memberLastError = err || null;
+    memberOffline.value = true;
+    if (membershipRecordOk(rec)) {
+      if (manual) api.toast('Could not reach Discord - keeping your verified membership for now.', 4500);
+      return true;
+    }
+    const wasLocked = memberLocked || !membershipRecordOk(api.member);
+    memberLocked = true;
+    memberReason = 'offline';
+    api.member = rec;
+    if (!wasLocked) {
+      lockForMembership('offline');
+      setTimeout(function () {
+        try {
+          location.reload();
+        } catch {
+          /* ignore */
+        }
+      }, 120);
+    } else if (document.getElementById('spicekit-member')) {
+      renderMembershipScreen(document.getElementById('spicekit-member'));
+    }
+    return false;
+  }
+
+  async function checkMembership(manual) {
+    if (memberChecking) return memberAccessOk();
+    memberChecking = true;
+    const now = Date.now();
+    memberLastCheck = now;
+    let rec = Object.assign({}, api.member || {});
+    try {
+      if (!rec.accessToken && !rec.refreshToken) {
+        return failMembership(rec, 'not_logged_in', now);
+      }
+      const clientId = rec.clientId || '';
+      const expiresAt = memberTime(rec.tokenExpiresAt);
+      if (
+        (!rec.accessToken || (expiresAt && expiresAt - now < MEMBER_REFRESH_SKEW_MS)) &&
+        rec.refreshToken &&
+        clientId
+      ) {
+        const refreshed = await requestMemberRefresh(rec);
+        if (refreshed.failed) {
+          if (refreshed.status === 400 || refreshed.status === 401) {
+            return failMembership(rec, 'login_expired', now);
+          }
+          throw new Error('Discord token refresh HTTP ' + refreshed.status);
+        }
+        rec = refreshed.rec;
+      }
+      if (!rec.accessToken) return failMembership(rec, 'login_expired', now);
+
+      let state = await fetchMemberState(rec.accessToken);
+      if (state.status === 401) {
+        if (rec.refreshToken && clientId) {
+          const refreshed = await requestMemberRefresh(rec);
+          if (refreshed.failed) return failMembership(rec, 'login_expired', now);
+          rec = refreshed.rec;
+          state = await fetchMemberState(rec.accessToken);
+        }
+        if (state.status === 401) return failMembership(rec, 'login_expired', now);
+      }
+      if (state.member) return succeedMembership(rec, state.guildName, now);
+      return failMembership(rec, 'not_in_server', now);
+    } catch (err) {
+      return offlineMembership(rec, err, now, manual);
+    } finally {
+      memberChecking = false;
+    }
+  }
+
+  api.checkMembership = function () {
+    return checkMembership(true);
   };
 
   /* ---------- plugin gating ---------- */
@@ -712,6 +1232,7 @@
   // A fresh install has no saved map, so every plugin starts unchecked.
   api.pluginEnabled = function (file) {
     if (api.updateRequired) return false;
+    if (!memberAccessOk()) return false;
     const map = api.settings.get('plugins', {}) || {};
     return map[file] === true;
   };
@@ -735,6 +1256,7 @@
 
   api.isPluginEnabled = function (ext) {
     if (!ext) return false;
+    if (api.updateRequired || !memberAccessOk()) return false;
     if (ext.core) return true;
     return api.pluginEnabled(ext.file);
   };
@@ -2329,14 +2851,19 @@
   }
 
   function syncFx() {
-    if (api.updateRequired) {
-      if (!document.getElementById('spicekit-update')) showUpdateScreen();
+    if (api.updateRequired || !memberAccessOk()) {
+      if (api.updateRequired && !document.getElementById('spicekit-update')) showUpdateScreen();
+      if (!api.updateRequired && !memberAccessOk() && !document.getElementById('spicekit-member')) {
+        showMembershipScreen();
+      }
       syncSnow(0);
       syncStars(0);
       syncLeaves(0);
       syncWave(false);
       const deck = document.getElementById('spicekit-deck');
       if (deck) deck.style.display = 'none';
+      const strip = document.getElementById('spicekit-player');
+      if (strip) strip.style.display = 'none';
       document.documentElement.classList.remove('spicekit-deck-on');
       // Keep playback stopped; media keys must not sneak music through the lock.
       pausePlaybackForUpdate();
@@ -2384,7 +2911,7 @@
 
   // Switch the live theme. Used by the Shop; persists the choice.
   api.setTheme = function (id) {
-    if (api.updateRequired) return false;
+    if (api.updateRequired || !memberAccessOk()) return false;
     const t = themeById(id);
     if (!t) return false;
     applyThemeFile(t.file);
@@ -2395,7 +2922,7 @@
 
   // Apply a previously chosen theme right away.
   (function applySavedTheme() {
-    if (api.updateRequired) return;
+    if (api.updateRequired || !memberAccessOk()) return;
     const saved = api.settings.get('theme', null);
     if (!saved) return;
     const t = themeById(saved);
@@ -2420,6 +2947,7 @@
       }
     }
     // Give the player bar a moment to render, then put the saved volume back.
+    if (api.updateRequired || !memberAccessOk()) return;
     setTimeout(bootVolume, 1000);
     setTimeout(syncFx, 1200);
   }
@@ -2431,6 +2959,9 @@
 
   // A cached "newer release" check pauses everything before plugins start.
   if (api.updateRequired) lockForUpdate();
+  // Membership is checked before plugins start too: a non-member or someone
+  // who left the server gets the lock screen, not themes or plugins.
+  if (!memberAccessOk()) lockForMembership(memberReason || initialMemberReason(api.member));
 
   // Refresh the check right after launch, often while left open, and when the
   // window is brought back to the front so a new release locks old builds fast.
@@ -2447,6 +2978,26 @@
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState !== 'visible' || api.updateRequired) return;
     if (Date.now() - lastAttemptAt > 5 * 60 * 1000) checkForUpdates(false);
+  });
+
+  // Live membership checks: right after launch, every two minutes, and when
+  // Spotify is focused again, so leaving the Discord server locks the client.
+  memberLastCheck = Date.now();
+  setTimeout(function () {
+    checkMembership(false);
+  }, 350);
+  setInterval(function () {
+    checkMembership(false);
+  }, MEMBER_CHECK_MS);
+  window.addEventListener('focus', function () {
+    if (Date.now() - memberLastCheck > MEMBER_FOCUS_MS) checkMembership(false);
+  });
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState !== 'visible') return;
+    if (Date.now() - memberLastCheck > MEMBER_FOCUS_MS) checkMembership(false);
+  });
+  window.addEventListener('online', function () {
+    if (Date.now() - memberLastCheck > 5 * 1000) checkMembership(false);
   });
 
   // Spotify renders its shell shortly after load, so give it a beat.

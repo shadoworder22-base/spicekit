@@ -503,6 +503,7 @@
   }
 
   function tick() {
+    if (api.updateRequired || !api.memberOk()) return;
     recoverMuteState();
     hideTextAds();
     const nativeAd = currentAd();
@@ -529,10 +530,14 @@
   injectStyle();
 
   api.onReady(function () {
+    if (api.updateRequired || !api.memberOk()) return;
     assertOff(true);
     tick();
     setInterval(tick, TICK_MS);
-    setInterval(() => assertOff(false), WATCH_MS);
+    setInterval(function () {
+      if (api.updateRequired || !api.memberOk()) return;
+      assertOff(false);
+    }, WATCH_MS);
     // Catch ad surfaces that appear with SPA navigation even before the poll.
     try {
       const mo = new MutationObserver(function () {

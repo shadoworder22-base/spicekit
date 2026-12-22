@@ -3,20 +3,24 @@
 /**
  * Discord membership check.
  *
- * Plugins are meant to be a perk for members of the spicekit Discord
- * (https://discord.gg/u6jFsJWPB8). Discord never tells a local app "is this
- * person in this server" without permission, so `spicekit login` runs a small
- * OAuth2 flow with PKCE:
+ * spicekit is only available to members of the spicekit Discord server
+ * (https://discord.gg/u6jFsJWPB8, guild 1560691424817586247). No bot is
+ * involved: the user signs in with their own Discord account through a normal
+ * OAuth2 flow with PKCE, and the app asks Discord whether that account is in
+ * the server.
  *
- *   1. opens Discord's authorize page in the browser,
+ *   1. `spicekit login` opens Discord's authorize page in the browser,
  *   2. catches the redirect on http://localhost:8788/discord,
- *   3. reads the member's guild list with the `guilds` scope,
- *   4. saves the result to ~/.spicekit/discord.json.
+ *   3. exchanges the code (PKCE, no client secret) for an access + refresh
+ *      token,
+ *   4. checks the member's guild list / guild member record and saves the
+ *      result (and tokens) to ~/.spicekit/discord.json.
  *
- * The result is what the runtime reads (via a tiny membership.js file), and it
- * is re-checked whenever the user runs `spicekit login` again. This is a soft
- * gate - anyone with control of their own machine can edit local files - but it
- * keeps the honest path simple and does not put any secret in the app.
+ * The runtime reads the saved record through membership.js and re-checks the
+ * membership live with Discord at launch and every few minutes, so leaving the
+ * server locks Spotify again without any bot or server of our own. This is a
+ * client-side gate: someone with full control of their own PC can still edit
+ * local files, but the honest path stays simple and no secret ships in the app.
  */
 
 const fs = require('fs');
@@ -34,17 +38,21 @@ const INVITE = 'https://discord.gg/u6jFsJWPB8';
 const PORT = 8788;
 const CALLBACK_PATH = '/discord';
 const REDIRECT_URI = `http://localhost:${PORT}${CALLBACK_PATH}`;
-const SCOPES = 'identify guilds';
+const SCOPES = 'identify guilds guilds.members.read';
 const AUTHORIZE_URL = 'https://discord.com/oauth2/authorize';
 const TOKEN_URL = 'https://discord.com/api/oauth2/token';
+const REVOKE_URL = 'https://discord.com/api/oauth2/token/revoke';
 const API = 'https://discord.com/api/v10';
 
 // Baked in once the owner creates the Discord application, so recipients only
-// ever run `spicekit login`. Left empty until then.
-const DEFAULT_CLIENT_ID = '';
+// ever run `spicekit login`. Can also be supplied with --client-id or the
+// SPICEKIT_DISCORD_CLIENT_ID environment variable while testing.
+const DEFAULT_CLIENT_ID = '1584928591341166695';
 
-// How long a successful check stays valid before plugins lock again.
-const VALID_DAYS = 30;
+// How long a successful check keeps working without reaching Discord. The
+// runtime checks live every few minutes, so this only covers short outages.
+const OFFLINE_GRACE_MS = 24 * 60 * 60 * 1000;
+const REFRESH_SKEW_MS = 5 * 60 * 1000;
 
 /* ------------------------------------------------------------------ */
 /* storage                                                           */
@@ -76,19 +84,27 @@ function clearAuth() {
 }
 
 /**
- * The saved record, reduced to what the UI needs. `member` is false when the
- * record is missing, was a failed check, targets another guild, or is past its
- * validity window.
+ * The saved record, reduced to what the UI/CLI needs. `member` is false when
+ * the record is missing, was a failed check, targets another guild, or is past
+ * its grace window.
  */
 function status() {
   const rec = readAuth();
-  if (!rec || !rec.checkedAt) {
-    return { linked: false, member: false, invite: INVITE, guild: GUILD_ID };
+  if (!rec) {
+    return {
+      linked: false,
+      member: false,
+      ok: false,
+      invite: INVITE,
+      guild: GUILD_ID,
+      reason: 'not_logged_in',
+    };
   }
   const expiry = rec.validUntil ? Date.parse(rec.validUntil) : 0;
-  const valid = rec.ok === true && rec.guild === GUILD_ID && expiry > Date.now();
+  const hasToken = Boolean(rec.accessToken || rec.refreshToken);
+  const valid = rec.ok === true && rec.guild === GUILD_ID && expiry > Date.now() && hasToken;
   return {
-    linked: true,
+    linked: Boolean(rec.accessToken || rec.refreshToken || rec.userId),
     member: valid,
     ok: rec.ok === true,
     guild: GUILD_ID,
@@ -98,6 +114,48 @@ function status() {
     checkedAt: rec.checkedAt || null,
     validUntil: rec.validUntil || null,
     clientId: rec.clientId || null,
+    invite: INVITE,
+    reason: rec.reason || (valid ? null : rec.ok === true ? 'offline' : null),
+  };
+}
+
+/**
+ * What membership.js embeds for the Spotify runtime. Tokens are included so
+ * the runtime can verify membership live and refresh when the access token
+ * expires.
+ */
+function membershipPayload(rec) {
+  if (!rec) return null;
+  return {
+    ok: rec.ok === true,
+    guild: rec.guild || null,
+    guildName: rec.guildName || null,
+    userId: rec.userId || null,
+    username: rec.username || null,
+    checkedAt: rec.checkedAt || null,
+    validUntil: rec.validUntil || null,
+    clientId: rec.clientId || null,
+    accessToken: rec.accessToken || null,
+    refreshToken: rec.refreshToken || null,
+    tokenExpiresAt: rec.tokenExpiresAt || null,
+    reason: rec.reason || null,
+  };
+}
+
+function publicResult(rec, ok, reason) {
+  const r = rec || {};
+  return {
+    linked: Boolean(r.accessToken || r.refreshToken || r.userId || r.clientId),
+    ok: Boolean(ok),
+    member: Boolean(ok),
+    guild: r.guild || GUILD_ID,
+    guildName: r.guildName || null,
+    userId: r.userId || null,
+    username: r.username || null,
+    checkedAt: r.checkedAt || null,
+    validUntil: r.validUntil || null,
+    clientId: r.clientId || null,
+    reason: reason || null,
     invite: INVITE,
   };
 }
@@ -145,6 +203,35 @@ function openBrowser(url) {
   }
 }
 
+async function requestJson(url, options) {
+  let res;
+  try {
+    res = await fetch(url, options);
+  } catch (err) {
+    const e = new Error('Could not reach Discord: ' + (err && err.message ? err.message : 'network error'));
+    e.network = true;
+    throw e;
+  }
+  let data = null;
+  try {
+    data = await res.json();
+  } catch {
+    data = null;
+  }
+  return { status: res.status, ok: res.ok, data };
+}
+
+function withToken(rec, data) {
+  const now = Date.now();
+  const expires = Number(data && data.expires_in) > 0 ? Number(data.expires_in) : 604800;
+  return Object.assign({}, rec, {
+    accessToken: (data && data.access_token) || rec.accessToken || null,
+    refreshToken: (data && data.refresh_token) || rec.refreshToken || null,
+    tokenExpiresAt: new Date(now + expires * 1000).toISOString(),
+    scope: (data && data.scope) || rec.scope || null,
+  });
+}
+
 async function exchangeCode(clientId, code, verifier) {
   const body = new URLSearchParams({
     client_id: clientId,
@@ -153,29 +240,163 @@ async function exchangeCode(clientId, code, verifier) {
     redirect_uri: REDIRECT_URI,
     code_verifier: verifier,
   });
-  const res = await fetch(TOKEN_URL, {
+  const r = await requestJson(TOKEN_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: body.toString(),
   });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok || !data.access_token) {
-    throw new Error(
-      'Discord rejected the login: ' + (data.error_description || data.error || `HTTP ${res.status}`)
-    );
+  if (r.status !== 200 || !r.data || !r.data.access_token) {
+    const detail = (r.data && (r.data.error_description || r.data.error)) || `HTTP ${r.status}`;
+    throw new Error('Discord rejected the login: ' + detail);
   }
-  return data;
+  return r.data;
 }
 
-async function apiGet(pathname, token) {
-  const res = await fetch(API + pathname, {
-    headers: { Authorization: 'Bearer ' + token },
-  });
-  const data = await res.json().catch(() => null);
-  if (!res.ok || data === null) {
-    throw new Error(`Discord API ${pathname} failed (HTTP ${res.status})`);
+async function refreshTokens(rec, clientId) {
+  if (!rec.refreshToken || !clientId) {
+    const e = new Error('Discord login expired. Run `spicekit login` again.');
+    e.http = 401;
+    throw e;
   }
-  return data;
+  const body = new URLSearchParams({
+    client_id: clientId,
+    grant_type: 'refresh_token',
+    refresh_token: rec.refreshToken,
+  });
+  const r = await requestJson(TOKEN_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: body.toString(),
+  });
+  if (r.status !== 200 || !r.data || !r.data.access_token) {
+    const e = new Error('Discord login expired. Run `spicekit login` again.');
+    e.http = r.status || 400;
+    e.detail = (r.data && (r.data.error_description || r.data.error)) || `HTTP ${r.status}`;
+    throw e;
+  }
+  return withToken(rec, r.data);
+}
+
+async function fetchGuildListMembership(token) {
+  const r = await requestJson(`${API}/users/@me/guilds`, {
+    headers: { Authorization: 'Bearer ' + token },
+    cache: 'no-store',
+  });
+  if (r.status === 401) return { status: 401, member: false };
+  if (r.status !== 200 || !Array.isArray(r.data)) {
+    throw Object.assign(new Error(`Discord API /users/@me/guilds failed (HTTP ${r.status})`), {
+      temporary: true,
+    });
+  }
+  const guild = r.data.find((g) => g && g.id === GUILD_ID) || null;
+  return { status: 200, member: Boolean(guild), guildName: guild ? guild.name || null : null };
+}
+
+/**
+ * True when the token's account is in GUILD_ID. Uses the direct guild member
+ * endpoint (`guilds.members.read`), falling back to the user's guild list when
+ * an older token lacks that scope.
+ */
+async function fetchMembership(token) {
+  const r = await requestJson(`${API}/users/@me/guilds/${GUILD_ID}/member`, {
+    headers: { Authorization: 'Bearer ' + token },
+    cache: 'no-store',
+  });
+  if (r.status === 200) return { status: 200, member: true };
+  if (r.status === 404) return { status: 200, member: false };
+  if (r.status === 401) return { status: 401, member: false };
+  if (r.status === 403) return fetchGuildListMembership(token);
+  throw Object.assign(new Error(`Discord API answered HTTP ${r.status}`), { temporary: true });
+}
+
+function saveFailure(rec, reason, err) {
+  const now = Date.now();
+  const next = Object.assign({}, rec, {
+    ok: false,
+    reason,
+    checkedAt: new Date(now).toISOString(),
+    validUntil: new Date(now).toISOString(),
+  });
+  writeAuth(next);
+  const out = publicResult(next, false, reason);
+  if (err && err.detail) out.detail = err.detail;
+  return out;
+}
+
+function offlineResult(rec, now, err) {
+  const expiry = rec.validUntil ? Date.parse(rec.validUntil) : 0;
+  const hasToken = Boolean(rec.accessToken || rec.refreshToken);
+  const graceValid = rec.ok === true && rec.guild === GUILD_ID && expiry > now && hasToken;
+  const out = publicResult(rec, graceValid, 'offline');
+  out.offline = true;
+  if (err && err.message) out.detail = err.message;
+  // Do not overwrite the stored record on a network failure: when the
+  // connection returns, the next check can confirm membership again.
+  return out;
+}
+
+/**
+ * Live membership check for CLI commands. Refreshes the access token when
+ * needed, updates discord.json with the result, and returns a public record.
+ * `ok` stays true during the offline grace window (24h) if Discord cannot be
+ * reached; a 404 (left the server) fails immediately.
+ */
+async function verify(options = {}) {
+  let rec = readAuth();
+  if (!rec) return publicResult(null, false, 'not_logged_in');
+
+  const clientId = String(
+    options.clientId ||
+      rec.clientId ||
+      process.env.SPICEKIT_DISCORD_CLIENT_ID ||
+      DEFAULT_CLIENT_ID ||
+      ''
+  ).trim();
+  const now = Date.now();
+  const expiresAt = rec.tokenExpiresAt ? Date.parse(rec.tokenExpiresAt) : 0;
+
+  try {
+    if ((!rec.accessToken || (expiresAt && expiresAt - now < REFRESH_SKEW_MS)) && rec.refreshToken && clientId) {
+      rec = await refreshTokens(rec, clientId);
+      rec.clientId = clientId;
+      writeAuth(rec);
+    }
+    if (!rec.accessToken) {
+      return publicResult(rec, false, 'not_logged_in');
+    }
+
+    let m = await fetchMembership(rec.accessToken);
+    if (m.status === 401) {
+      if (rec.refreshToken && clientId) {
+        rec = await refreshTokens(rec, clientId);
+        rec.clientId = clientId;
+        writeAuth(rec);
+        m = await fetchMembership(rec.accessToken);
+      }
+      if (m.status === 401) return saveFailure(rec, 'login_expired');
+    }
+
+    const ok = m.member === true;
+    const stamp = new Date(now).toISOString();
+    const next = Object.assign({}, rec, {
+      clientId,
+      guild: GUILD_ID,
+      guildName: m.guildName || rec.guildName || null,
+      ok,
+      reason: ok ? null : 'not_in_server',
+      checkedAt: stamp,
+      validUntil: new Date(now + (ok ? OFFLINE_GRACE_MS : 0)).toISOString(),
+    });
+    if (ok) delete next.reason;
+    writeAuth(next);
+    return publicResult(next, ok, ok ? null : 'not_in_server');
+  } catch (err) {
+    if (err && err.network) return offlineResult(rec, now, err);
+    if (err && err.http && (err.http === 400 || err.http === 401)) {
+      return saveFailure(rec, 'login_expired', err);
+    }
+    return offlineResult(rec, now, err);
+  }
 }
 
 function escHtml(v) {
@@ -230,8 +451,9 @@ function login(options = {}) {
         '  3. OAuth2 -> Redirects -> Add Redirect -> ' +
         REDIRECT_URI +
         '\n' +
-        '  4. General Information -> copy Application ID\n' +
-        '  5. run: spicekit login --client-id <that id>'
+        '  4. OAuth2 -> turn on "Public Client"\n' +
+        '  5. General Information -> copy Application ID\n' +
+        '  6. run: spicekit login --client-id <that id>'
     );
     err.code = 'NO_CLIENT_ID';
     return Promise.reject(err);
@@ -298,36 +520,73 @@ function login(options = {}) {
 
       try {
         const token = await exchangeCode(clientId, code, verifier);
-        const [user, guilds] = await Promise.all([
-          apiGet('/users/@me', token.access_token),
-          apiGet('/users/@me/guilds', token.access_token),
-        ]);
-        const guild = Array.isArray(guilds) ? guilds.find((g) => g.id === GUILD_ID) : null;
+
+        let user = {};
+        try {
+          const ur = await requestJson(`${API}/users/@me`, {
+            headers: { Authorization: 'Bearer ' + token.access_token },
+            cache: 'no-store',
+          });
+          if (ur.status === 200 && ur.data) user = ur.data;
+        } catch {
+          /* non-fatal: membership still decides access */
+        }
+
+        let membership;
+        try {
+          membership = await fetchMembership(token.access_token);
+        } catch {
+          membership = { status: 200, member: false, guildName: null };
+        }
+        if (membership.status === 401) membership = { status: 200, member: false, guildName: null };
+
+        let guildName = membership.guildName || (saved && saved.guildName) || null;
+        if (!guildName) {
+          try {
+            const gr = await requestJson(`${API}/users/@me/guilds`, {
+              headers: { Authorization: 'Bearer ' + token.access_token },
+              cache: 'no-store',
+            });
+            if (gr.status === 200 && Array.isArray(gr.data)) {
+              const g = gr.data.find((x) => x && x.id === GUILD_ID);
+              if (g && g.name) guildName = g.name;
+            }
+          } catch {
+            /* non-fatal */
+          }
+        }
+
         const now = Date.now();
-        const record = {
+        const ok = membership.member === true;
+        const record = Object.assign(withToken({}, token), {
           clientId,
-          ok: Boolean(guild),
           guild: GUILD_ID,
-          guildName: guild ? guild.name : null,
+          guildName,
           userId: user.id || null,
           username: user.global_name || user.username || null,
+          ok,
           checkedAt: new Date(now).toISOString(),
-          validUntil: new Date(now + VALID_DAYS * 24 * 60 * 60 * 1000).toISOString(),
-        };
+          validUntil: new Date(now + (ok ? OFFLINE_GRACE_MS : 0)).toISOString(),
+        });
+        if (ok) delete record.reason;
+        else record.reason = 'not_in_server';
         writeAuth(record);
+
         if (record.ok) {
           replyPage(
             res,
             200,
             'Verified - you are in',
-            'Plugins are unlocked. Close this tab and go back to Spotify.'
+            'spicekit is unlocked. Close this tab, restart Spotify, and enjoy.'
           );
         } else {
           replyPage(
             res,
             200,
             'Not in the server yet',
-            'Join <a href="' + INVITE + '">the spicekit Discord</a>, then run <code>spicekit login</code> again.'
+            'Join <a href="' +
+              INVITE +
+              '">the spicekit Discord</a>, then run <code>spicekit login</code> again.'
           );
         }
         finish(null, record);
@@ -357,14 +616,46 @@ function login(options = {}) {
   });
 }
 
+/** Forget the saved Discord login and stop the runtime from trusting it. */
+function logout() {
+  const rec = readAuth();
+  clearAuth();
+  if (rec && (rec.refreshToken || rec.accessToken)) {
+    const token = rec.refreshToken || rec.accessToken;
+    const clientId = String(
+      rec.clientId || process.env.SPICEKIT_DISCORD_CLIENT_ID || DEFAULT_CLIENT_ID || ''
+    ).trim();
+    const body = new URLSearchParams({
+      token,
+      token_type_hint: rec.refreshToken ? 'refresh_token' : 'access_token',
+    });
+    if (clientId) body.set('client_id', clientId);
+    fetch(REVOKE_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: body.toString(),
+    }).catch(() => {
+      /* best-effort revoke */
+    });
+  }
+  return true;
+}
+
 module.exports = {
   GUILD_ID,
   INVITE,
   PORT,
   REDIRECT_URI,
+  SCOPES,
   AUTH_FILE,
+  OFFLINE_GRACE_MS,
   login,
+  logout,
+  verify,
   status,
   readAuth,
+  writeAuth,
   clearAuth,
+  membershipPayload,
+  fetchMembership,
 };

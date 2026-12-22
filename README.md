@@ -59,9 +59,10 @@ iwr -useb https://raw.githubusercontent.com/shadoworder22-base/spicekit/main/ins
 ```
 
 That is the whole install: it downloads spicekit to `%LOCALAPPDATA%\spicekit`,
-fetches a portable Node.js 18+ only if you don't have one, closes Spotify
-(asking first), patches it, and starts it again. It also adds the install
-folder to your user `PATH`, so afterwards you can run:
+fetches a portable Node.js 18+ only if you don't have one, opens your browser
+for the Discord membership check, closes Spotify (asking first), patches it,
+and starts it again. It also adds the install folder to your user `PATH`, so
+afterwards you can run:
 
 ```powershell
 spicekit update     # check for a newer release, install it, restart Spotify
@@ -75,14 +76,48 @@ If you fork the repo, change `$Repo` at the top of `install.ps1` (and the raw
 URL in the README) to your own GitHub `user/repo`, so the command matches the
 host.
 
-### Sharing with a Discord server
+### Discord server membership
 
-The reliable way to keep spicekit to server members is to hand it out in the
-server: post the installer and the release zip in a members-only channel. People
-who are not in the server never get the files. Discord does not let a desktop
-app read someone's server list without that person authorizing a login, and any
-check that runs on their own PC can be edited, so an in-app lock would always
-need either a Discord login or a password.
+spicekit only works for members of the spicekit Discord server
+(`https://discord.gg/u6jFsJWPB8`, guild `1560691424817586247`). No Discord bot
+is added to the server: each PC signs in with the member's own Discord account
+through OAuth2 (PKCE public client) and asks Discord whether that account is in
+the server.
+
+**One-time owner setup** (current releases ship with Application ID
+`1584928591341166695` baked in):
+
+1. Open <https://discord.com/developers/applications> and create a new
+   application (name it `spicekit`).
+2. **OAuth2 -> Redirects -> Add Redirect** and enter
+   `http://localhost:8788/discord`.
+3. **OAuth2 -> turn on Public Client** (so no client secret ships in the app).
+4. Copy the **Application ID** from General Information and put it in
+   `DEFAULT_CLIENT_ID` in `src/discord.js` (forks can replace the baked ID), or
+   pass it once with `spicekit login --client-id <id>` (it is remembered
+   afterwards).
+
+**How it behaves on a PC:**
+
+- `spicekit login` opens Discord in the browser, verifies membership, and saves
+  tokens to `%USERPROFILE%\.spicekit\discord.json`. `spicekit logout`
+  forgets them.
+- `spicekit apply`, `spicekit update` and `spicekit reinstall` refuse to patch
+  unless the account is verified as a server member.
+- The Spotify runtime re-checks membership on launch, when Spotify regains
+  focus, and every two minutes, refreshing the Discord token as needed. If the
+  account leaves the server (or the login is revoked), the theme returns to
+  stock, plugins stop, music pauses, and a full-screen blue **Members only**
+  lock covers Spotify with a Join Discord button and a check-again button.
+- Rejoining the server and clicking **I joined - check again** unlocks Spotify
+  again. A short offline grace period (24 hours since the last successful
+  check) keeps members working through temporary network outages.
+- The installer runs `spicekit login` automatically before patching.
+
+This is a client-side gate: it keeps ordinary users to the server and locks
+them out when they leave, without a bot or a server of our own. Like every
+check that runs on someone's own PC, it is not DRM — someone with full control
+of their machine can edit local files.
 
 ### Manual
 
@@ -92,10 +127,12 @@ Requires **Node.js 18+**.
 cd spicekit
 npm install
 
-node bin/spicekit.js status       # find Spotify + show patch state
+node bin/spicekit.js status       # find Spotify + show patch state and Discord membership
+node bin/spicekit.js login        # sign in with Discord and verify server membership
+node bin/spicekit.js logout       # forget the saved Discord login (locks the app again)
 node bin/spicekit.js themes       # list themes
 node bin/spicekit.js extensions   # list plugins
-node bin/spicekit.js apply        # inject theme + plugins
+node bin/spicekit.js apply        # inject theme + plugins (members only)
 node bin/spicekit.js update       # pull the latest release and re-apply
 node bin/spicekit.js reinstall    # restore and apply again (repair)
 node bin/spicekit.js restore      # revert to pristine client
@@ -104,11 +141,14 @@ node bin/spicekit.js uninstall    # restore Spotify and remove spicekit
 
 Fully quit Spotify from the tray/menu bar before `apply`/`restore`, then
 relaunch. `spicekit apply` refuses to run while Spotify is open unless you pass
-`--force`.
+`--force`, and refuses to patch unless `spicekit login` has verified that your
+Discord account is in the spicekit server (`https://discord.gg/u6jFsJWPB8`).
 
 Options:
 
 ```bash
+node bin/spicekit.js login --client-id <discord-app-id>  # first login if not baked
+node bin/spicekit.js login --no-browser                  # print the auth URL instead
 node bin/spicekit.js apply --theme midnight
 node bin/spicekit.js apply --readonly      # lock xpui.spa after patching
 node bin/spicekit.js apply --force         # patch even if Spotify is running
@@ -400,7 +440,7 @@ Drop a `.js` file into `assets/extensions/`. It runs after `inject.js`, so
 ## Runtime API (`window.SpiceKit`)
 
 ```js
-SpiceKit.version                 // "0.27.1"
+SpiceKit.version                 // "0.28.0"
 SpiceKit.catalog                 // { activeTheme, themes[], extensions[] }
 
 // lifecycle

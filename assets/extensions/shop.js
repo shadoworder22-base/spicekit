@@ -200,7 +200,7 @@
   }
 
   api.onReady(function () {
-    if (api.updateRequired) return;
+    if (!api.memberOk()) return;
     if (document.getElementById(ROOT_ID)) return;
     injectStyle();
 

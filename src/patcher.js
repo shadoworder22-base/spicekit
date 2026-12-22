@@ -343,24 +343,16 @@ function readThemeMeta(name) {
 
 /**
  * The membership record the page reads. Kept as a plain script so it loads
- * under file:// with no fetch/CORS, exactly like catalog.js.
+ * under file:// with no fetch/CORS, exactly like catalog.js. Tokens are
+ * included so the runtime can re-check membership live with Discord and
+ * refresh the login when it expires.
  */
 function membershipScript() {
   const rec = discord.readAuth();
-  let member = null;
-  if (rec && rec.checkedAt) {
-    const expiry = rec.validUntil ? Date.parse(rec.validUntil) : 0;
-    member = {
-      ok: rec.ok === true && rec.guild === discord.GUILD_ID && expiry > Date.now(),
-      guild: rec.guild || null,
-      guildName: rec.guildName || null,
-      userId: rec.userId || null,
-      username: rec.username || null,
-      checkedAt: rec.checkedAt,
-      validUntil: rec.validUntil || null,
-    };
-  }
-  return 'window.__spicekitMember = ' + JSON.stringify(member, null, 2) + ';\n';
+  const payload = rec
+    ? discord.membershipPayload(rec)
+    : { signedOut: true, ok: false, checkedAt: new Date().toISOString() };
+  return 'window.__spicekitMember = ' + JSON.stringify(payload, null, 2) + ';\n';
 }
 
 /**
@@ -463,6 +455,34 @@ function apply(options = {}) {
 
   if (!options.force && isSpotifyRunning()) {
     throw new Error('Spotify is running. Fully quit it (tray -> Quit), then re-run. Use --force to bypass.');
+  }
+
+  // The CLI (apply / update / reinstall) runs a live discord.verify() before
+  // patching. This guard is the backstop for programmatic/fresh-patcher calls:
+  // a saved account that is not a member blocks the patch. When no login
+  // record exists at all (old pre-gate builds updating into this release) the
+  // patch is still written, but membership.js marks the runtime signed out so
+  // Spotify stays locked until the user runs `spicekit login`.
+  const authRec = discord.readAuth();
+  const member = discord.status();
+  if (authRec && !member.member && !options.allowNonMember) {
+    if (member.reason === 'not_in_server') {
+      throw new Error(
+        'This Discord account is not in the spicekit server. Join ' +
+          discord.INVITE +
+          ', then run `spicekit login` and try again.'
+      );
+    }
+    if (member.reason === 'offline') {
+      throw new Error(
+        'Could not verify your Discord membership right now. Connect to the internet and run `spicekit apply` again.'
+      );
+    }
+    throw new Error(
+      'Your Discord login is missing or expired. Run `spicekit login` to verify you are in ' +
+        discord.INVITE +
+        ', then apply again.'
+    );
   }
 
   const theme = options.theme || 'default';
