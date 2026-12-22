@@ -22,7 +22,12 @@ const FILE =
 function acceptablePayload(payload) {
   if (!payload || typeof payload !== 'object') return false;
   if (payload.guild !== GUILD_ID || !payload.loginId) return false;
-  return payload.ok === true || payload.reason === 'not_in_server';
+  return (
+    payload.ok === true ||
+    payload.reason === 'not_in_server' ||
+    payload.reason === 'login_expired' ||
+    payload.reason === 'not_logged_in'
+  );
 }
 
 function allowedOrigin(origin) {

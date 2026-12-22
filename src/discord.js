@@ -17,8 +17,9 @@
  *      result (and tokens) to ~/.spicekit/discord.json.
  *
  * The runtime reads the saved record through membership.js and re-checks the
- * membership live with Discord at launch and every few minutes, so leaving the
- * server locks Spotify again without any bot or server of our own. This is a
+ * membership live with Discord at launch, on focus and every few seconds, so
+ * leaving the server or revoking authorization locks Spotify again without any
+ * bot or server of our own. This is a
  * client-side gate: someone with full control of their own PC can still edit
  * local files, but the honest path stays simple and no secret ships in the app.
  */
@@ -50,7 +51,7 @@ const API = 'https://discord.com/api/v10';
 const DEFAULT_CLIENT_ID = '1584928591341166695';
 
 // How long a successful check keeps working without reaching Discord. The
-// runtime checks live every few minutes, so this only covers short outages.
+// The runtime checks live every few seconds, so this only covers short outages.
 const OFFLINE_GRACE_MS = 24 * 60 * 60 * 1000;
 const REFRESH_SKEW_MS = 5 * 60 * 1000;
 

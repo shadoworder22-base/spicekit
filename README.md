@@ -114,10 +114,12 @@ the server.
 - `spicekit apply`, `spicekit update` and `spicekit reinstall` refuse to patch
   unless the account is verified as a server member.
 - The Spotify runtime re-checks membership on launch, when Spotify regains
-  focus, and every two minutes, refreshing the Discord token as needed. If the
-  account leaves the server (or the login is revoked), the theme returns to
-  stock, plugins stop, music pauses, and a full-screen blue **Members only**
-  lock covers Spotify with a Join Discord button and a check-again button.
+  focus, and every 5 seconds, refreshing the Discord token as needed. If the
+  account leaves the server or revokes the Discord authorization, the theme
+  returns to stock, plugins stop, music pauses, and a full-screen lock appears
+  within seconds without restarting Spotify, showing the join or
+  `spicekit login` authorization screen. `spicekit logout` also locks a running
+  Spotify immediately via the localhost handoff.
 - Rejoining the server and clicking **I joined - check again** unlocks Spotify
   again. On the sign-in screen, **Check authorization** verifies both a fresh
   `spicekit login` handoff and the Discord login already saved on the PC, and
@@ -173,7 +175,7 @@ node bin/spicekit.js apply --force         # patch even if Spotify is running
 they changed, closes Spotify, re-applies with your saved theme, and relaunches.
 Your theme choice, plugin toggles, motion and volume settings are kept.
 
-Released builds enforce this: on launch (and within a few minutes while open),
+Released builds enforce this: on launch (and within seconds while open),
 spicekit checks the published `package.json`. If it is newer, the theme
 returns to stock, plugins stop, any music pauses and a full-screen red
 **Update required** lock covers Spotify. It shows a three-step tutorial (open
@@ -452,7 +454,7 @@ Drop a `.js` file into `assets/extensions/`. It runs after `inject.js`, so
 ## Runtime API (`window.SpiceKit`)
 
 ```js
-SpiceKit.version                 // "0.28.7"
+SpiceKit.version                 // "0.28.9"
 SpiceKit.catalog                 // { activeTheme, themes[], extensions[] }
 
 // lifecycle

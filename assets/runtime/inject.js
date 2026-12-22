@@ -314,7 +314,7 @@
   let lastRaw = null;
   let trackTimer = null;
 
-  api.version = '0.28.7';
+  api.version = '0.28.9';
   api.catalog = catalog;
 
   /* ---------- toast ---------- */
@@ -752,8 +752,9 @@
   /* ---------- community membership ---------- */
   // spicekit only works for members of the spicekit Discord server. `spicekit
   // login` saves OAuth tokens and writes membership.js next to this file; the
-  // runtime re-checks the account with Discord at launch, on focus and every
-  // two minutes, and locks the whole client the moment membership is gone.
+  // runtime re-checks the account with Discord at launch, on focus, and every
+  // 5 seconds, and locks the whole client the moment membership or the Discord
+  // authorization is gone.
   const MEMBER_GUILD = '1560691424817586247';
   const MEMBER_INVITE = 'https://discord.gg/u6jFsJWPB8';
   const MEMBER_API = 'https://discord.com/api/v10';
@@ -761,10 +762,11 @@
   const MEMBER_GRACE_MS = 24 * 60 * 60 * 1000;
   const MEMBER_REFRESH_SKEW_MS = 5 * 60 * 1000;
   const MEMBER_LOCAL_KEY = 'memberAuth';
-  const MEMBER_CHECK_MS = 2 * 60 * 1000;
-  const MEMBER_FOCUS_MS = 45 * 1000;
+  const MEMBER_CHECK_MS = 5 * 1000;
+  const MEMBER_FOCUS_MS = 2 * 1000;
   const MEMBER_HANDOFF_URL = 'http://127.0.0.1:8789/membership';
   const MEMBER_HANDOFF_MS = 1500;
+  const MEMBER_HANDOFF_FAILURES = { not_in_server: true, login_expired: true, not_logged_in: true };
 
   function memberTime(value) {
     const t = Date.parse(value || '');
@@ -897,28 +899,52 @@
         action: 'retry',
       };
     }
+    if (reason === 'login_expired') {
+      return {
+        title: 'Discord authorization revoked',
+        lead: 'Your Discord authorization was revoked or expired, so Spotify is locked. Join the Discord server first, then run spicekit login again to authorize.',
+        steps: memberAuthSteps(),
+        showJoin: true,
+        retry: 'Check authorization',
+        action: 'handoff',
+      };
+    }
+    if (reason === 'not_logged_in') {
+      return {
+        title: 'Authorize spicekit with Discord',
+        lead: 'spicekit needs Discord authorization to unlock. Join the Discord server first, then run spicekit login to authorize.',
+        steps: memberAuthSteps(),
+        showJoin: true,
+        retry: 'Check authorization',
+        action: 'handoff',
+      };
+    }
     return {
       title: 'Verify your Discord membership',
       lead: 'spicekit only works for members of the spicekit Discord server. Join the server first; Discord authorization is accepted only after membership is confirmed.',
-      steps: [
-        '<li><span class="sk-mem-n">1</span><div class="sk-mem-step">',
-        '<b>Join the Discord server first</b>',
-        '<span>Use the invite <a href="' + MEMBER_INVITE + '" target="_blank" rel="noopener">discord.gg/u6jFsJWPB8</a> if you are not in it yet. Membership is free.</span>',
-        '</div></li>',
-        '<li><span class="sk-mem-n">2</span><div class="sk-mem-step">',
-        '<b>Authorize with Discord</b>',
-        '<div class="sk-mem-cmd"><code>spicekit login</code><button type="button" data-member="copy">Copy</button></div>',
-        '<span>Press the Windows key, type PowerShell, open it, paste the command and press Enter. Your browser opens Discord to approve the check. If the account is not in the server, authorization is not saved and Spotify stays locked.</span>',
-        '</div></li>',
-        '<li><span class="sk-mem-n">3</span><div class="sk-mem-step">',
-        '<b>Check server membership and unlock</b>',
-        '<span>After Discord confirms you are in the server, Spotify unlocks automatically. If it is still locked, click <em>Check authorization</em> below - no restart needed.</span>',
-        '</div></li>',
-      ].join(''),
+      steps: memberAuthSteps(),
       showJoin: true,
       retry: 'Check authorization',
       action: 'handoff',
     };
+  }
+
+  function memberAuthSteps() {
+    return [
+      '<li><span class="sk-mem-n">1</span><div class="sk-mem-step">',
+      '<b>Join the Discord server first</b>',
+      '<span>Use the invite <a href="' + MEMBER_INVITE + '" target="_blank" rel="noopener">discord.gg/u6jFsJWPB8</a> if you are not in it yet. Membership is free.</span>',
+      '</div></li>',
+      '<li><span class="sk-mem-n">2</span><div class="sk-mem-step">',
+      '<b>Authorize with Discord</b>',
+      '<div class="sk-mem-cmd"><code>spicekit login</code><button type="button" data-member="copy">Copy</button></div>',
+      '<span>Press the Windows key, type PowerShell, open it, paste the command and press Enter. Your browser opens Discord to approve the check. If the account is not in the server, authorization is not saved and Spotify stays locked.</span>',
+      '</div></li>',
+      '<li><span class="sk-mem-n">3</span><div class="sk-mem-step">',
+      '<b>Check server membership and unlock</b>',
+      '<span>After Discord confirms you are in the server, Spotify unlocks automatically. If it is still locked, click <em>Check authorization</em> below - no restart needed.</span>',
+      '</div></li>',
+    ].join('');
   }
 
   function renderMembershipScreen(el) {
@@ -936,7 +962,7 @@
       '<button type="button" class="sk-mem-retry" data-member="' + copy.action + '">' + copy.retry + '</button>',
       '</div>',
       '<p class="sk-mem-status" aria-live="polite"></p>',
-      '<p class="sk-mem-fine">spicekit locks automatically if your Discord account leaves the server. Invite: <code>discord.gg/u6jFsJWPB8</code></p>',
+      '<p class="sk-mem-fine">spicekit locks automatically if your Discord authorization is revoked or your account leaves the server. Invite: <code>discord.gg/u6jFsJWPB8</code></p>',
       '</div>',
     ].join('');
   }
@@ -1279,7 +1305,7 @@
 
   let memberHandoffBusy = false;
   async function checkMemberHandoff() {
-    if (memberHandoffBusy || !memberLocked || api.updateRequired) return false;
+    if (memberHandoffBusy || api.updateRequired) return false;
     memberHandoffBusy = true;
     try {
       const res = await fetch(MEMBER_HANDOFF_URL, { cache: 'no-store' });
@@ -1298,18 +1324,19 @@
       if (!(recAt > bakedAt)) return false;
 
       if (rec.ok !== true) {
-        // A fresh login checked the server first and found the account is not
-        // a member yet. Switch the running lock screen to the join flow
-        // immediately (keeping the saved tokens so "I joined - check again"
-        // can verify membership without authorizing again).
-        if (rec.reason !== 'not_in_server') return false;
+        // A fresh CLI result checked membership/authorization and failed: not
+        // in the server, authorization revoked/expired, or explicit logout.
+        // Apply it immediately without waiting for the next periodic check.
+        if (!rec.reason || !MEMBER_HANDOFF_FAILURES[rec.reason]) return false;
         const currentAt = memberTime(api.member && (api.member.updatedAt || api.member.checkedAt));
         if (currentAt >= recAt) return false;
-        failMembership(rec, 'not_in_server', recAt || Date.now());
+        failMembership(rec, rec.reason, recAt || Date.now());
         return false;
       }
 
       if (!membershipRecordOk(rec)) return false;
+      const wasLocked = memberLocked || !membershipRecordOk(api.member);
+      const prevId = memberLoginId(api.member);
       api.member = rec;
       api.settings.set(MEMBER_LOCAL_KEY, rec);
       memberLocked = false;
@@ -1322,13 +1349,15 @@
         status.textContent = 'Verified! Unlocking Spotify...';
         status.className = 'sk-mem-status ok';
       }
-      setTimeout(function () {
-        try {
-          location.reload();
-        } catch {
-          /* ignore */
-        }
-      }, 250);
+      if (wasLocked || (rec.loginId && prevId !== rec.loginId)) {
+        setTimeout(function () {
+          try {
+            location.reload();
+          } catch {
+            /* ignore */
+          }
+        }, 250);
+      }
       return true;
     } catch {
       return false;
@@ -3101,8 +3130,9 @@
     if (Date.now() - lastAttemptAt > 5 * 60 * 1000) checkForUpdates(false);
   });
 
-  // Live membership checks: right after launch, every two minutes, and when
-  // Spotify is focused again, so leaving the Discord server locks the client.
+  // Live membership checks: right after launch, every 5 seconds, and when
+  // Spotify is focused again, so leaving the Discord server or revoking the
+  // Discord authorization locks the open client without a restart.
   memberLastCheck = Date.now();
   setTimeout(function () {
     checkMembership(false);
@@ -3121,10 +3151,16 @@
     if (Date.now() - memberLastCheck > 5 * 1000) checkMembership(false);
   });
 
-  // While locked, listen for a fresh `spicekit login` handed over on localhost
-  // so Spotify unlocks without the user restarting it.
+  // Listen for a fresh `spicekit login` / `spicekit logout` handoff on
+  // localhost. Fast while locked so unlock is instant; the same cadence as the
+  // membership check while unlocked so `spicekit logout` locks immediately.
+  let memberLastHandoffPoll = 0;
   setInterval(function () {
-    if (memberLocked && !memberChecking) checkMemberHandoff();
+    if (api.updateRequired || memberChecking) return;
+    const now = Date.now();
+    if (!memberLocked && now - memberLastHandoffPoll < MEMBER_CHECK_MS) return;
+    memberLastHandoffPoll = now;
+    checkMemberHandoff();
   }, MEMBER_HANDOFF_MS);
 
   // Spotify renders its shell shortly after load, so give it a beat.

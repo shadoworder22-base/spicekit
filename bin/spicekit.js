@@ -240,15 +240,51 @@ switch (cmd) {
   }
 
   case 'logout': {
-    handoff.clearHandoff();
-    discord.logout();
-    try {
-      const sync = patcher.syncMembership();
-      if (sync.updated) console.log('Spotify was locked. Restart it to see the lock screen.');
-    } catch (err) {
-      console.log(`Note: could not update the patched Spotify bundle: ${err.message}`);
-    }
-    console.log('Logged out of Discord. Run "spicekit login" to unlock spicekit again.');
+    (async () => {
+      const prev = discord.readAuth();
+      handoff.clearHandoff();
+      discord.logout();
+      try {
+        const sync = patcher.syncMembership();
+        if (sync.updated) console.log('Spotify bundle updated for the signed-out state.');
+      } catch (err) {
+        console.log(`Note: could not update the patched Spotify bundle: ${err.message}`);
+      }
+      console.log('Logged out of Discord. Run "spicekit login" to unlock spicekit again.');
+      // Lock an already-running Spotify immediately without a restart by handing
+      // it the signed-out state. If Spotify is not running, the synced bundle
+      // already contains the lock for next launch.
+      const now = new Date().toISOString();
+      const payload = {
+        ok: false,
+        loginId: (prev && (prev.loginId || prev.userId || prev.checkedAt)) || 'logout-' + Date.now(),
+        guild: discord.GUILD_ID,
+        guildName: (prev && prev.guildName) || null,
+        userId: (prev && prev.userId) || null,
+        username: (prev && prev.username) || null,
+        checkedAt: now,
+        validUntil: now,
+        updatedAt: now,
+        clientId: (prev && prev.clientId) || null,
+        accessToken: null,
+        refreshToken: null,
+        tokenExpiresAt: null,
+        reason: 'not_logged_in',
+      };
+      try {
+        const r = await handoff.notifyLogin(payload, { timeoutMs: 7000 });
+        if (r.delivered) {
+          console.log('Spotify locked automatically - no restart needed.');
+        } else if (r.running) {
+          console.log('Spotify will lock automatically in a few seconds - no restart needed.');
+        }
+      } catch (err) {
+        console.log(`Note: could not hand the signed-out state to Spotify: ${err.message}`);
+      }
+    })().catch((err) => {
+      console.error(err.message);
+      process.exitCode = 1;
+    });
     break;
   }
 
