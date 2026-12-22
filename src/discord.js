@@ -74,6 +74,16 @@ function writeAuth(record) {
   fs.writeFileSync(AUTH_FILE, JSON.stringify(record, null, 2));
 }
 
+// A stable id for one `spicekit login` session. The Spotify runtime carries it
+// in every stored check so an old running instance (still locked from before
+// the login) can never poison a fresh login with a newer failure timestamp.
+function loginIdFor(rec) {
+  if (!rec || typeof rec !== 'object') return null;
+  if (rec.loginId) return rec.loginId;
+  const stamp = rec.checkedAt || rec.userId || rec.tokenExpiresAt || 'unknown';
+  return 'legacy-' + stamp;
+}
+
 function clearAuth() {
   try {
     fs.rmSync(AUTH_FILE, { force: true });
@@ -128,6 +138,7 @@ function membershipPayload(rec) {
   if (!rec) return null;
   return {
     ok: rec.ok === true,
+    loginId: loginIdFor(rec),
     guild: rec.guild || null,
     guildName: rec.guildName || null,
     userId: rec.userId || null,
@@ -344,6 +355,7 @@ function offlineResult(rec, now, err) {
 async function verify(options = {}) {
   let rec = readAuth();
   if (!rec) return publicResult(null, false, 'not_logged_in');
+  if (!rec.loginId) rec.loginId = loginIdFor(rec);
 
   const clientId = String(
     options.clientId ||
@@ -560,6 +572,7 @@ function login(options = {}) {
         const ok = membership.member === true;
         const record = Object.assign(withToken({}, token), {
           clientId,
+          loginId: crypto.randomBytes(12).toString('hex'),
           guild: GUILD_ID,
           guildName,
           userId: user.id || null,

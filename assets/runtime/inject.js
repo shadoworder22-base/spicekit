@@ -313,7 +313,7 @@
   let lastRaw = null;
   let trackTimer = null;
 
-  api.version = '0.28.1';
+  api.version = '0.28.2';
   api.catalog = catalog;
 
   /* ---------- toast ---------- */
@@ -785,16 +785,28 @@
     return rec;
   }
 
+  function memberLoginId(rec) {
+    if (!rec || typeof rec !== 'object') return null;
+    if (rec.loginId) return rec.loginId;
+    const stamp = rec.checkedAt || rec.userId || rec.tokenExpiresAt || 'unknown';
+    return 'legacy-' + stamp;
+  }
+
   function mergeMemberRecord() {
     const baked = normalizeMemberRecord(window.__spicekitMember || null);
+    // Only a successful login bundled by `spicekit login` can be overridden by
+    // runtime checks, and only checks from that same login session. A failure
+    // left in localStorage by an older session (or an old still-open Spotify
+    // window that was locked before the login) must never beat a fresh login.
+    if (!baked || baked.signedOut || baked.ok !== true) return baked;
     const stored = api.settings.get(MEMBER_LOCAL_KEY, null);
-    if (stored && typeof stored === 'object' && stored.guild === MEMBER_GUILD) {
-      const bakedAt = memberTime(baked.updatedAt || baked.checkedAt);
-      const storedAt = memberTime(stored.updatedAt || stored.checkedAt);
-      // Runtime checks persist newer state locally; a fresh `spicekit login`
-      // rewrites membership.js with a newer timestamp, so that wins instead.
-      if (storedAt > bakedAt) return normalizeMemberRecord(stored);
-    }
+    if (!stored || typeof stored !== 'object' || stored.guild !== MEMBER_GUILD) return baked;
+    const bakedId = memberLoginId(baked);
+    if (!bakedId || memberLoginId(stored) !== bakedId) return baked;
+    const bakedAt = memberTime(baked.updatedAt || baked.checkedAt);
+    const storedAt = memberTime(stored.updatedAt || stored.checkedAt);
+    // Runtime checks persist newer state locally (including leaving the server).
+    if (storedAt > bakedAt) return normalizeMemberRecord(stored);
     return baked;
   }
 
