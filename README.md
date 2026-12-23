@@ -124,6 +124,11 @@ the server.
   again. On the sign-in screen, **Check authorization** verifies both a fresh
   `spicekit login` handoff and the Discord login already saved on the PC, and
   never sends an already-authorized user to the join screen.
+- The join screen is shown only when Discord confirms the account is absent
+  from both the guild member endpoint and the account's guild list. A failed or
+  temporary Discord answer keeps the last verified state instead of claiming
+  the user left; membership is double-checked briefly before a non-member
+  result is saved.
 - A short offline grace period (24 hours since the last successful check) keeps
   members working through temporary network outages.
 - The installer runs `spicekit login` automatically before patching.
@@ -454,7 +459,7 @@ Drop a `.js` file into `assets/extensions/`. It runs after `inject.js`, so
 ## Runtime API (`window.SpiceKit`)
 
 ```js
-SpiceKit.version                 // "0.28.9"
+SpiceKit.version                 // "0.28.10"
 SpiceKit.catalog                 // { activeTheme, themes[], extensions[] }
 
 // lifecycle

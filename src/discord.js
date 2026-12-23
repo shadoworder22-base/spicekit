@@ -291,24 +291,55 @@ async function refreshTokens(rec, clientId) {
 }
 
 async function fetchGuildListMembership(token) {
-  const r = await requestJson(`${API}/users/@me/guilds`, {
-    headers: { Authorization: 'Bearer ' + token },
-    cache: 'no-store',
-  });
-  if (r.status === 401) return { status: 401, member: false };
-  if (r.status !== 200 || !Array.isArray(r.data)) {
-    throw Object.assign(new Error(`Discord API /users/@me/guilds failed (HTTP ${r.status})`), {
-      temporary: true,
+  let after = null;
+  for (let page = 0; page < 10; page++) {
+    const query = '?limit=200' + (after ? `&after=${encodeURIComponent(after)}` : '');
+    const r = await requestJson(`${API}/users/@me/guilds${query}`, {
+      headers: { Authorization: 'Bearer ' + token },
+      cache: 'no-store',
     });
+    if (r.status === 401) return { status: 401, member: false };
+    if (r.status !== 200 || !Array.isArray(r.data)) {
+      throw Object.assign(new Error(`Discord API /users/@me/guilds failed (HTTP ${r.status})`), {
+        temporary: true,
+      });
+    }
+    const guild = r.data.find((g) => g && g.id === GUILD_ID) || null;
+    if (guild) return { status: 200, member: true, guildName: guild.name || null };
+    if (r.data.length < 200) break;
+    const last = r.data[r.data.length - 1];
+    if (!last || !last.id || last.id === after) break;
+    after = last.id;
   }
-  const guild = r.data.find((g) => g && g.id === GUILD_ID) || null;
-  return { status: 200, member: Boolean(guild), guildName: guild ? guild.name || null : null };
+  return { status: 200, member: false, guildName: null };
+}
+
+// Errors from Discord (429/5xx/network) must never be mistaken for
+// "not in the server". Retry transient failures a few times before giving up.
+async function fetchMembershipWithRetry(token, attempts = 3) {
+  let lastErr = null;
+  for (let i = 0; i < attempts; i++) {
+    try {
+      const m = await fetchMembership(token);
+      if (m.status === 401) return m;
+      return m;
+    } catch (err) {
+      if (!(err && (err.temporary || err.network))) throw err;
+      lastErr = err;
+      if (i < attempts - 1) {
+        await new Promise((resolve) => setTimeout(resolve, 600 * (i + 1)));
+      }
+    }
+  }
+  throw lastErr;
 }
 
 /**
  * True when the token's account is in GUILD_ID. Uses the direct guild member
  * endpoint (`guilds.members.read`), falling back to the user's guild list when
- * an older token lacks that scope.
+ * that endpoint is unavailable or returns 404. Only a guild-list confirmation
+ * of absence is reported as "not in the server"; temporary Discord failures
+ * throw instead so the caller keeps the previous verified state.
  */
 async function fetchMembership(token) {
   const r = await requestJson(`${API}/users/@me/guilds/${GUILD_ID}/member`, {
@@ -316,9 +347,8 @@ async function fetchMembership(token) {
     cache: 'no-store',
   });
   if (r.status === 200) return { status: 200, member: true };
-  if (r.status === 404) return { status: 200, member: false };
   if (r.status === 401) return { status: 401, member: false };
-  if (r.status === 403) return fetchGuildListMembership(token);
+  if (r.status === 403 || r.status === 404) return fetchGuildListMembership(token);
   throw Object.assign(new Error(`Discord API answered HTTP ${r.status}`), { temporary: true });
 }
 
@@ -379,14 +409,21 @@ async function verify(options = {}) {
       return publicResult(rec, false, 'not_logged_in');
     }
 
-    let m = await fetchMembership(rec.accessToken);
+    let m = await fetchMembershipWithRetry(rec.accessToken);
     if (m.status === 401) {
       if (rec.refreshToken && clientId) {
         rec = await refreshTokens(rec, clientId);
         rec.clientId = clientId;
         writeAuth(rec);
-        m = await fetchMembership(rec.accessToken);
+        m = await fetchMembershipWithRetry(rec.accessToken);
       }
+      if (m.status === 401) return saveFailure(rec, 'login_expired');
+    }
+    if (m.member !== true) {
+      // Double-check quickly before reporting "not in server": Discord cache
+      // can lag right after joining.
+      await new Promise((resolve) => setTimeout(resolve, 900));
+      m = await fetchMembershipWithRetry(rec.accessToken);
       if (m.status === 401) return saveFailure(rec, 'login_expired');
     }
 
@@ -548,11 +585,66 @@ function login(options = {}) {
 
         let membership;
         try {
-          membership = await fetchMembership(token.access_token);
-        } catch {
-          membership = { status: 200, member: false, guildName: null };
+          membership = await fetchMembershipWithRetry(token.access_token);
+        } catch (err) {
+          // Could not ask Discord right now - never call this "not in server"
+          // and never keep the unverified authorization.
+          clearAuth();
+          replyPage(
+            res,
+            502,
+            'Could not verify membership',
+            'Discord did not answer the server check, so the authorization was not saved. Wait a moment and run <code>spicekit login</code> again.'
+          );
+          finish(new Error('Could not verify Discord membership right now. Run "spicekit login" again.'));
+          return;
         }
-        if (membership.status === 401) membership = { status: 200, member: false, guildName: null };
+        if (membership.status === 401) {
+          clearAuth();
+          replyPage(
+            res,
+            502,
+            'Could not verify membership',
+            'Discord rejected the new login while checking the server, so it was not saved. Run <code>spicekit login</code> again.'
+          );
+          finish(new Error('Discord rejected the new login during the membership check. Run "spicekit login" again.'));
+          return;
+        }
+
+        // A member endpoint 404 can lag behind the guild list (or the reverse).
+        // Re-check a few times before telling someone they are not in the server.
+        if (membership.member !== true) {
+          for (let attempt = 0; attempt < 2; attempt++) {
+            await new Promise((resolve) => setTimeout(resolve, 900 * (attempt + 1)));
+            let again;
+            try {
+              again = await fetchMembershipWithRetry(token.access_token);
+            } catch {
+              clearAuth();
+              replyPage(
+                res,
+                502,
+                'Could not verify membership',
+                'Discord did not answer the server check, so the authorization was not saved. Wait a moment and run <code>spicekit login</code> again.'
+              );
+              finish(new Error('Could not verify Discord membership right now. Run "spicekit login" again.'));
+              return;
+            }
+            if (again.status === 401) {
+              clearAuth();
+              replyPage(
+                res,
+                502,
+                'Could not verify membership',
+                'Discord rejected the new login while checking the server, so it was not saved. Run <code>spicekit login</code> again.'
+              );
+              finish(new Error('Discord rejected the new login during the membership check. Run "spicekit login" again.'));
+              return;
+            }
+            membership = again;
+            if (membership.member === true) break;
+          }
+        }
 
         let guildName = membership.guildName || (saved && saved.guildName) || null;
         if (!guildName) {

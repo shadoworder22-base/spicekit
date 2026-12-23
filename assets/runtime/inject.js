@@ -314,7 +314,7 @@
   let lastRaw = null;
   let trackTimer = null;
 
-  api.version = '0.28.9';
+  api.version = '0.28.10';
   api.catalog = catalog;
 
   /* ---------- toast ---------- */
@@ -1116,26 +1116,12 @@
     };
   }
 
-  async function fetchMemberState(token) {
+  async function fetchMemberGuildList(token) {
     const headers = { Authorization: 'Bearer ' + token };
-    const res = await fetch(MEMBER_API + '/users/@me/guilds/' + MEMBER_GUILD + '/member', {
-      headers: headers,
-      cache: 'no-store',
-    });
-    if (res.status === 200) {
-      try {
-        await res.json();
-      } catch {
-        /* body not needed */
-      }
-      return { status: 200, member: true };
-    }
-    if (res.status === 404) return { status: 200, member: false };
-    if (res.status === 401) return { status: 401, member: false };
-    if (res.status === 403) {
-      // Older tokens may lack guilds.members.read but still have the guild
-      // list scope. Fall back to checking the account's guilds list.
-      const gr = await fetch(MEMBER_API + '/users/@me/guilds', {
+    let after = null;
+    for (let page = 0; page < 10; page++) {
+      const query = '?limit=200' + (after ? '&after=' + encodeURIComponent(after) : '');
+      const gr = await fetch(MEMBER_API + '/users/@me/guilds' + query, {
         headers: headers,
         cache: 'no-store',
       });
@@ -1151,7 +1137,38 @@
       const guild = list.find(function (g) {
         return g && g.id === MEMBER_GUILD;
       });
-      return { status: 200, member: Boolean(guild), guildName: guild && guild.name ? guild.name : null };
+      if (guild) {
+        return { status: 200, member: true, guildName: guild.name ? guild.name : null };
+      }
+      if (list.length < 200) break;
+      const last = list[list.length - 1];
+      if (!last || !last.id || last.id === after) break;
+      after = last.id;
+    }
+    return { status: 200, member: false, guildName: null };
+  }
+
+  async function fetchMemberState(token) {
+    const headers = { Authorization: 'Bearer ' + token };
+    const res = await fetch(MEMBER_API + '/users/@me/guilds/' + MEMBER_GUILD + '/member', {
+      headers: headers,
+      cache: 'no-store',
+    });
+    if (res.status === 200) {
+      try {
+        await res.json();
+      } catch {
+        /* body not needed */
+      }
+      return { status: 200, member: true };
+    }
+    if (res.status === 401) return { status: 401, member: false };
+    if (res.status === 403 || res.status === 404) {
+      // A 404 from the single-member endpoint can happen even for a member
+      // (scope differences, Discord lag, membership cache). Confirm against
+      // the account's guild list before showing the join screen; temporary
+      // failures throw so the previous verified state is kept.
+      return fetchMemberGuildList(token);
     }
     throw new Error('Discord API HTTP ' + res.status);
   }
@@ -1284,13 +1301,27 @@
       if (state.status === 401) {
         if (rec.refreshToken && clientId) {
           const refreshed = await requestMemberRefresh(rec);
-          if (refreshed.failed) return failMembership(rec, 'login_expired', now);
+          if (refreshed.failed) {
+            if (refreshed.status === 400 || refreshed.status === 401) {
+              return failMembership(rec, 'login_expired', now);
+            }
+            throw new Error('Discord token refresh HTTP ' + refreshed.status);
+          }
           rec = refreshed.rec;
           state = await fetchMemberState(rec.accessToken);
         }
         if (state.status === 401) return failMembership(rec, 'login_expired', now);
       }
       if (state.member) return succeedMembership(rec, state.guildName, now);
+      // Discord can briefly report a member as absent right after joining or
+      // during an API cache roll. Ask once more before switching to the join
+      // screen so the join prompt only appears for a confirmed non-member.
+      await new Promise(function (resolve) {
+        setTimeout(resolve, 900);
+      });
+      const confirm = await fetchMemberState(rec.accessToken);
+      if (confirm.status === 401) return failMembership(rec, 'login_expired', now);
+      if (confirm.member) return succeedMembership(rec, confirm.guildName, now);
       return failMembership(rec, 'not_in_server', now);
     } catch (err) {
       return offlineMembership(rec, err, now, manual);
