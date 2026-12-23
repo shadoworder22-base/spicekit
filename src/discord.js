@@ -290,28 +290,47 @@ async function refreshTokens(rec, clientId) {
   return withToken(rec, r.data);
 }
 
+// The guild list endpoint allows 1 request/second and always returns all
+// guilds a normal user can join (200 max), so it is the primary membership
+// check. The single-member endpoint is limited to 5 requests per 5 minutes,
+// so it is only a fallback for tokens without the `guilds` scope.
 async function fetchGuildListMembership(token) {
-  let after = null;
-  for (let page = 0; page < 10; page++) {
-    const query = '?limit=200' + (after ? `&after=${encodeURIComponent(after)}` : '');
-    const r = await requestJson(`${API}/users/@me/guilds${query}`, {
-      headers: { Authorization: 'Bearer ' + token },
-      cache: 'no-store',
-    });
-    if (r.status === 401) return { status: 401, member: false };
-    if (r.status !== 200 || !Array.isArray(r.data)) {
-      throw Object.assign(new Error(`Discord API /users/@me/guilds failed (HTTP ${r.status})`), {
-        temporary: true,
-      });
+  const r = await requestJson(`${API}/users/@me/guilds`, {
+    headers: { Authorization: 'Bearer ' + token },
+    cache: 'no-store',
+  });
+  if (r.status === 401) return { status: 401, member: false };
+  if (r.status !== 200 || !Array.isArray(r.data)) {
+    const err = Object.assign(
+      new Error(`Discord API /users/@me/guilds failed (HTTP ${r.status})`),
+      { temporary: true }
+    );
+    if (r.status === 403) err.http = 403;
+    if (r.status === 429 && r.data && Number(r.data.retry_after) > 0) {
+      err.retryAfterMs = Number(r.data.retry_after) * 1000;
     }
-    const guild = r.data.find((g) => g && g.id === GUILD_ID) || null;
-    if (guild) return { status: 200, member: true, guildName: guild.name || null };
-    if (r.data.length < 200) break;
-    const last = r.data[r.data.length - 1];
-    if (!last || !last.id || last.id === after) break;
-    after = last.id;
+    throw err;
   }
+  const guild = r.data.find((g) => g && g.id === GUILD_ID) || null;
+  if (guild) return { status: 200, member: true, guildName: guild.name || null };
   return { status: 200, member: false, guildName: null };
+}
+
+async function fetchDirectMember(token) {
+  const r = await requestJson(`${API}/users/@me/guilds/${GUILD_ID}/member`, {
+    headers: { Authorization: 'Bearer ' + token },
+    cache: 'no-store',
+  });
+  if (r.status === 200) return { status: 200, member: true };
+  if (r.status === 401) return { status: 401, member: false };
+  if (r.status === 404) return { status: 200, member: false, guildName: null };
+  const err = Object.assign(new Error(`Discord API answered HTTP ${r.status}`), {
+    temporary: true,
+  });
+  if (r.status === 429 && r.data && Number(r.data.retry_after) > 0) {
+    err.retryAfterMs = Number(r.data.retry_after) * 1000;
+  }
+  throw err;
 }
 
 // Errors from Discord (429/5xx/network) must never be mistaken for
@@ -327,7 +346,9 @@ async function fetchMembershipWithRetry(token, attempts = 5) {
       if (!(err && (err.temporary || err.network))) throw err;
       lastErr = err;
       if (i < attempts - 1) {
-        await new Promise((resolve) => setTimeout(resolve, 700 * (i + 1)));
+        const backoff = 700 * (i + 1);
+        const rateWait = Math.min(5000, Math.max(0, err.retryAfterMs || 0));
+        await new Promise((resolve) => setTimeout(resolve, Math.max(backoff, rateWait)));
       }
     }
   }
@@ -335,21 +356,19 @@ async function fetchMembershipWithRetry(token, attempts = 5) {
 }
 
 /**
- * True when the token's account is in GUILD_ID. Uses the direct guild member
- * endpoint (`guilds.members.read`), falling back to the user's guild list when
- * that endpoint is unavailable or returns 404. Only a guild-list confirmation
- * of absence is reported as "not in the server"; temporary Discord failures
- * throw instead so the caller keeps the previous verified state.
+ * True when the token's account is in GUILD_ID. Checks the account's guild
+ * list first and only falls back to the stricter single-member endpoint when
+ * the token lacks the guilds scope. Only a confirmed absence is reported as
+ * "not in the server"; temporary Discord failures throw instead so the caller
+ * keeps the previous verified state.
  */
 async function fetchMembership(token) {
-  const r = await requestJson(`${API}/users/@me/guilds/${GUILD_ID}/member`, {
-    headers: { Authorization: 'Bearer ' + token },
-    cache: 'no-store',
-  });
-  if (r.status === 200) return { status: 200, member: true };
-  if (r.status === 401) return { status: 401, member: false };
-  if (r.status === 403 || r.status === 404) return fetchGuildListMembership(token);
-  throw Object.assign(new Error(`Discord API answered HTTP ${r.status}`), { temporary: true });
+  try {
+    return await fetchGuildListMembership(token);
+  } catch (err) {
+    if (err && err.http === 403) return fetchDirectMember(token);
+    throw err;
+  }
 }
 
 function saveFailure(rec, reason, err) {
@@ -422,7 +441,7 @@ async function verify(options = {}) {
     if (m.member !== true) {
       // Double-check quickly before reporting "not in server": Discord cache
       // can lag right after joining.
-      await new Promise((resolve) => setTimeout(resolve, 900));
+      await new Promise((resolve) => setTimeout(resolve, 1200));
       m = await fetchMembershipWithRetry(rec.accessToken);
       if (m.status === 401) return saveFailure(rec, 'login_expired');
     }
@@ -614,7 +633,7 @@ function login(options = {}) {
         // Re-check a few times before telling someone they are not in the server.
         if (membership.member !== true) {
           for (let attempt = 0; attempt < 2; attempt++) {
-            await new Promise((resolve) => setTimeout(resolve, 900 * (attempt + 1)));
+            await new Promise((resolve) => setTimeout(resolve, 1200 * (attempt + 1)));
             let again;
             try {
               again = await fetchMembershipWithRetry(token.access_token);
@@ -709,13 +728,17 @@ function login(options = {}) {
         } catch {
           /* best-effort revoke */
         }
+        const account = user.global_name || user.username || null;
         replyPage(
           res,
           200,
           'Join the server first',
-          'Your Discord account is not in <a href="' +
+          (account
+            ? 'The authorized Discord account <b>' + escHtml(account) + '</b> is not in '
+            : 'Your Discord account is not in ') +
+            '<a href="' +
             INVITE +
-            '">the spicekit Discord</a> yet, so the authorization was not saved. Join the server first, then run <code>spicekit login</code> again to authorize.'
+            '">the spicekit Discord</a> yet, so the authorization was not saved. If you are in the server on a different Discord account, run <code>spicekit login</code> again and choose that account. Otherwise join the server, then run <code>spicekit login</code> again to authorize.'
         );
         finish(null, publicResult(record, false, 'not_in_server'));
       } catch (err) {

@@ -314,7 +314,7 @@
   let lastRaw = null;
   let trackTimer = null;
 
-  api.version = '0.28.11';
+  api.version = '0.28.12';
   api.catalog = catalog;
 
   /* ---------- toast ---------- */
@@ -902,9 +902,9 @@
     if (reason === 'login_expired') {
       return {
         title: 'Discord authorization revoked',
-        lead: 'Your Discord authorization was revoked or expired, so Spotify is locked. Run spicekit login again to authorize - your server membership is checked automatically.',
+        lead: 'Your Discord authorization was revoked or expired, so Spotify is locked. Run spicekit login again to authorize - your server membership is checked automatically. If your account is already in the server, you do not need to join again.',
         steps: memberAuthSteps(),
-        showJoin: false,
+        showJoin: true,
         retry: 'Check authorization',
         action: 'handoff',
       };
@@ -912,18 +912,18 @@
     if (reason === 'not_logged_in') {
       return {
         title: 'Authorize spicekit with Discord',
-        lead: 'spicekit needs your Discord authorization to check your server membership and unlock Spotify. If your account is already in the server, authorizing is all you need to do.',
+        lead: 'spicekit needs your Discord authorization to check your server membership and unlock Spotify. If your account is already in the server, authorizing is all you need to do. If you are not in it yet, join with the button below first.',
         steps: memberAuthSteps(),
-        showJoin: false,
+        showJoin: true,
         retry: 'Check authorization',
         action: 'handoff',
       };
     }
     return {
       title: 'Authorize spicekit with Discord',
-      lead: 'spicekit needs your Discord authorization to check whether your account is in the server. Run spicekit login to authorize - membership is checked automatically.',
+      lead: 'spicekit needs your Discord authorization to check whether your account is in the server. Run spicekit login to authorize - membership is checked automatically. If you are not in the server yet, use the join button below first.',
       steps: memberAuthSteps(),
-      showJoin: false,
+      showJoin: true,
       retry: 'Check authorization',
       action: 'handoff',
     };
@@ -1116,41 +1116,36 @@
   }
 
   async function fetchMemberGuildList(token) {
-    const headers = { Authorization: 'Bearer ' + token };
-    let after = null;
-    for (let page = 0; page < 10; page++) {
-      const query = '?limit=200' + (after ? '&after=' + encodeURIComponent(after) : '');
-      const gr = await fetch(MEMBER_API + '/users/@me/guilds' + query, {
-        headers: headers,
-        cache: 'no-store',
-      });
-      if (gr.status === 401 || gr.status === 403) return { status: 401, member: false };
-      if (!gr.ok) throw new Error('Discord guild list HTTP ' + gr.status);
-      let list = null;
-      try {
-        list = await gr.json();
-      } catch {
-        list = null;
-      }
-      if (!Array.isArray(list)) throw new Error('Discord returned an invalid guild list');
-      const guild = list.find(function (g) {
-        return g && g.id === MEMBER_GUILD;
-      });
-      if (guild) {
-        return { status: 200, member: true, guildName: guild.name ? guild.name : null };
-      }
-      if (list.length < 200) break;
-      const last = list[list.length - 1];
-      if (!last || !last.id || last.id === after) break;
-      after = last.id;
+    const gr = await fetch(MEMBER_API + '/users/@me/guilds', {
+      headers: { Authorization: 'Bearer ' + token },
+      cache: 'no-store',
+    });
+    if (gr.status === 401) return { status: 401, member: false };
+    if (gr.status === 403) {
+      const err = new Error('Discord guild list missing scope');
+      err.missingScope = true;
+      throw err;
+    }
+    if (!gr.ok) throw new Error('Discord guild list HTTP ' + gr.status);
+    let list = null;
+    try {
+      list = await gr.json();
+    } catch {
+      list = null;
+    }
+    if (!Array.isArray(list)) throw new Error('Discord returned an invalid guild list');
+    const guild = list.find(function (g) {
+      return g && g.id === MEMBER_GUILD;
+    });
+    if (guild) {
+      return { status: 200, member: true, guildName: guild.name ? guild.name : null };
     }
     return { status: 200, member: false, guildName: null };
   }
 
-  async function fetchMemberState(token) {
-    const headers = { Authorization: 'Bearer ' + token };
+  async function fetchMemberDirect(token) {
     const res = await fetch(MEMBER_API + '/users/@me/guilds/' + MEMBER_GUILD + '/member', {
-      headers: headers,
+      headers: { Authorization: 'Bearer ' + token },
       cache: 'no-store',
     });
     if (res.status === 200) {
@@ -1162,14 +1157,21 @@
       return { status: 200, member: true };
     }
     if (res.status === 401) return { status: 401, member: false };
-    if (res.status === 403 || res.status === 404) {
-      // A 404 from the single-member endpoint can happen even for a member
-      // (scope differences, Discord lag, membership cache). Confirm against
-      // the account's guild list before showing the join screen; temporary
-      // failures throw so the previous verified state is kept.
-      return fetchMemberGuildList(token);
-    }
+    if (res.status === 404) return { status: 200, member: false, guildName: null };
     throw new Error('Discord API HTTP ' + res.status);
+  }
+
+  async function fetchMemberState(token) {
+    // The guild list endpoint is cheap (1 request/second), while the
+    // single-member endpoint allows only 5 requests per 5 minutes. Use the
+    // guild list first and fall back only when its scope is missing.
+    try {
+      const list = await fetchMemberGuildList(token);
+      if (list.status === 200 || list.status === 401) return list;
+    } catch (err) {
+      if (!(err && err.missingScope)) throw err;
+    }
+    return fetchMemberDirect(token);
   }
 
   function succeedMembership(rec, guildName, now) {
@@ -1316,7 +1318,7 @@
       // during an API cache roll. Ask once more before switching to the join
       // screen so the join prompt only appears for a confirmed non-member.
       await new Promise(function (resolve) {
-        setTimeout(resolve, 900);
+        setTimeout(resolve, 1200);
       });
       const confirm = await fetchMemberState(rec.accessToken);
       if (confirm.status === 401) return failMembership(rec, 'login_expired', now);

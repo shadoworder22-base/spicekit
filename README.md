@@ -122,18 +122,22 @@ the server.
   `spicekit logout` also locks a running Spotify immediately via the localhost
   handoff.
 - When only authorization is missing, the lock screen asks for `spicekit login`
-  without claiming the account is outside the server. Authorizing checks
-  membership automatically and unlocks existing members without any join step.
+  without claiming the account is outside the server. The **Join the Discord
+  server** button is still available for anyone not in the server yet.
+  Authorizing checks membership automatically and unlocks existing members
+  without any join step.
 - Rejoining the server and clicking **I joined - check again** unlocks Spotify
   again. On the sign-in screen, **Check authorization** verifies both a fresh
   `spicekit login` handoff and the Discord login already saved on the PC, and
   never sends an already-authorized user to the join screen.
-- The join screen is shown only when Discord confirms the account is absent
-  from both the guild member endpoint and the account's guild list. A failed or
-  temporary Discord answer keeps the last verified state instead of claiming
-  the user left; membership is double-checked briefly before a non-member
-  result is saved. A temporary Discord failure during `spicekit login` does not
-  erase an existing saved login.
+- Membership is checked through the account's guild list (allowing 1
+  request/second) instead of polling the single-member endpoint, which Discord
+  limits to 5 requests per 5 minutes and can rate-limit for several minutes.
+  The join screen is shown only when Discord confirms the account is absent; a
+  failed or temporary Discord answer keeps the last verified state instead of
+  claiming the user left, and membership is double-checked briefly before a
+  non-member result is saved. A temporary Discord failure during
+  `spicekit login` does not erase an existing saved login.
 - A short offline grace period (24 hours since the last successful check) keeps
   members working through temporary network outages.
 - The installer runs `spicekit login` automatically before patching.
@@ -464,7 +468,7 @@ Drop a `.js` file into `assets/extensions/`. It runs after `inject.js`, so
 ## Runtime API (`window.SpiceKit`)
 
 ```js
-SpiceKit.version                 // "0.28.11"
+SpiceKit.version                 // "0.28.12"
 SpiceKit.catalog                 // { activeTheme, themes[], extensions[] }
 
 // lifecycle
