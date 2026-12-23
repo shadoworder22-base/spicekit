@@ -27,6 +27,14 @@
     '</svg>',
   ].join('');
 
+  const EYE_SVG = [
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"',
+    ' stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">',
+    '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/>',
+    '<circle cx="12" cy="12" r="3"/>',
+    '</svg>',
+  ].join('');
+
   // Fallbacks when a theme doesn't declare its own colours.
   const PALETTES = {
     default: { a: '#7c5cff', b: '#0e0e13' },
@@ -103,6 +111,14 @@
       'background:rgba(255,255,255,.06);color:#cfcfdd;font-size:17px;line-height:1}',
       '#spicekit-shop .sk-back:hover,#spicekit-shop .sk-close:hover{background:rgba(255,255,255,.15);color:#fff}',
       '#spicekit-shop .sk-close{margin-left:auto;font-size:20px}',
+      '#spicekit-shop .sk-owner-users{margin-left:auto;display:inline-flex;align-items:center;gap:6px;',
+      'padding:6px 12px;border-radius:999px;background:rgba(124,92,255,.16);',
+      'border:1px solid rgba(124,92,255,.35);color:#d9d4ff;font-size:12px;font-weight:700;',
+      'white-space:nowrap;letter-spacing:.01em}',
+      '#spicekit-shop .sk-owner-users[hidden]{display:none}',
+      '#spicekit-shop .sk-owner-users svg{width:15px;height:15px;display:block;flex:none}',
+      '#spicekit-shop .sk-owner-users b{color:#fff;font-weight:800}',
+      '#spicekit-shop .sk-owner-users:not([hidden]) + .sk-close{margin-left:0}',
       '#spicekit-shop .sk-h1{margin:0;font-size:26px;font-weight:800;letter-spacing:-.02em}',
       '#spicekit-shop .sk-tag{margin:2px 0 0;color:#9a9ab2;font-size:12px}',
       /* category chips */
@@ -214,6 +230,7 @@
       '  <div class="sk-head">',
       '    <button class="sk-back" title="Back">\u2190</button>',
       '    <div><h1 class="sk-h1">Shop</h1><p class="sk-tag">Themes and add-ons for your Spotify</p></div>',
+      '    <span class="sk-owner-users" data-owner-users title="People using spicekit" aria-label="People using spicekit" hidden></span>',
       '    <button class="sk-close" title="Close">\u00d7</button>',
       '  </div>',
       '  <div class="sk-tabs">',
@@ -240,6 +257,7 @@
     const note = root.querySelector('.sk-note');
     const reloadBtn = root.querySelector('.sk-reload');
     const motionBtn = root.querySelector('.sk-motion');
+    const ownerUsers = root.querySelector('[data-owner-users]');
     const countThemes = root.querySelector('[data-count="themes"]');
     const countPlugins = root.querySelector('[data-count="plugins"]');
     const themeTabCount = root.querySelector('[data-tab-count="themes"]');
@@ -441,6 +459,33 @@
       motionBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
     }
 
+    let ownerStatsBusy = false;
+    let ownerStatsTimer = null;
+    let ownerStatsLast = null;
+    function renderOwnerStats() {
+      if (!ownerUsers) return;
+      const owner = typeof api.isOwner === 'function' && api.isOwner();
+      ownerUsers.hidden = !owner;
+      if (!owner) {
+        ownerStatsLast = null;
+        return;
+      }
+      const show = function (n) {
+        ownerStatsLast = n;
+        ownerUsers.innerHTML = EYE_SVG + '<b>' + esc(n == null ? '\u2014' : String(n)) + '</b>';
+      };
+      if (ownerStatsLast == null) ownerUsers.innerHTML = EYE_SVG + '<b>\u2026</b>';
+      if (ownerStatsBusy) return;
+      ownerStatsBusy = true;
+      Promise.resolve(typeof api.getActiveUserCount === 'function' ? api.getActiveUserCount() : null)
+        .then(function (n) {
+          if (n != null) show(n);
+          else if (ownerStatsLast == null) show(null);
+        })
+        .catch(function () {})
+        .then(function () { ownerStatsBusy = false; });
+    }
+
     /* ---------- open / close ---------- */
     function open() {
       if (isOpen) return;
@@ -451,12 +496,21 @@
       const btn = document.getElementById(BTN_ID);
       if (btn) btn.classList.add('is-open');
       renderAll();
+      renderOwnerStats();
+      if (ownerStatsTimer) clearInterval(ownerStatsTimer);
+      ownerStatsTimer = setInterval(function () {
+        if (isOpen) renderOwnerStats();
+      }, 5000);
       setTimeout(place, 60);
     }
 
     function close() {
       if (!isOpen) return;
       isOpen = false;
+      if (ownerStatsTimer) {
+        clearInterval(ownerStatsTimer);
+        ownerStatsTimer = null;
+      }
       root.classList.remove('open');
       root.setAttribute('aria-hidden', 'true');
       const btn = document.getElementById(BTN_ID);

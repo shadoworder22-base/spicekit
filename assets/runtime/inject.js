@@ -314,7 +314,7 @@
   let lastRaw = null;
   let trackTimer = null;
 
-  api.version = '0.28.12';
+  api.version = '0.28.13';
   api.catalog = catalog;
 
   /* ---------- toast ---------- */
@@ -797,6 +797,222 @@
     return 'legacy-' + stamp;
   }
 
+  /* ---------- usage counter (owner-only display) ---------- */
+  // One count per distinct Discord account that uses spicekit: a private
+  // per-account marker is hit atomically; only the first hit (value 1) also
+  // increments the shared counter. Owner ID is the only account that can view
+  // the total in the Shop. Counting failures never affect access.
+  const OWNER_USER_ID = '1150179519374819328';
+  const USAGE_API = 'https://abacus.jasoncameron.dev';
+  const USAGE_NAMESPACE = 'spicekit.shadoworder';
+  const USAGE_TOTAL_KEY = 'users';
+  const USAGE_CACHE_KEY = 'usageCount';
+  const USAGE_RETRY_MS = 5 * 60 * 1000;
+  const USAGE_ACTIVE_SLOT_MS = 60 * 1000;
+  const USAGE_ACTIVE_CACHE_KEY = 'activeUsers';
+  const USAGE_ACTIVE_LOCK_KEY = 'activeUsersSlot';
+  let usageDone = false;
+  let usagePendingTotal = false;
+  let usagePromise = null;
+  let usageLastTry = 0;
+  let usageActiveSlotSent = 0;
+  let usageActiveTimer = null;
+  let usageActivePromise = null;
+  let usageActiveFailSlot = 0;
+  let usageActiveRetryAt = 0;
+
+  function usageKey(userId) {
+    const s = 'spicekit-user:' + String(userId || '');
+    let h1 = 0x811c9dc5;
+    let h2 = 0x9e3779b9;
+    for (let i = 0; i < s.length; i++) {
+      const c = s.charCodeAt(i);
+      h1 ^= c;
+      h1 = Math.imul(h1, 0x01000193) >>> 0;
+      h2 ^= c;
+      h2 = Math.imul(h2, 0x85ebca6b) >>> 0;
+    }
+    return 'u' + h1.toString(16).padStart(8, '0') + h2.toString(16).padStart(8, '0');
+  }
+
+  function memberIsOwner(rec) {
+    return Boolean(rec && rec.userId && String(rec.userId) === OWNER_USER_ID);
+  }
+
+  // Active-now count: each unlocked client checks in once per one-minute slot
+  // under active-<slot>. The shared counter therefore equals the number of
+  // distinct clients/users running spicekit in the current minute, without
+  // storing user IDs or needing a lookup of every user key.
+  function usageActiveSlot(now) {
+    return Math.floor(now / USAGE_ACTIVE_SLOT_MS);
+  }
+
+  function usageActiveKey(slot) {
+    return 'active-' + slot.toString(36);
+  }
+
+  function usageActiveJitter(rec) {
+    const hash = usageKey(rec && rec.userId ? rec.userId : '');
+    return 250 + (parseInt(hash.slice(1, 5), 16) % 750);
+  }
+
+  function sendActiveHeartbeat() {
+    if (usageActivePromise) return usageActivePromise;
+    if (!memberAccessOk()) return Promise.resolve(null);
+    const rec = api.member || {};
+    if (!rec.userId) return Promise.resolve(null);
+    const now = Date.now();
+    const slot = usageActiveSlot(now);
+    if (usageActiveSlotSent === slot) return Promise.resolve(null);
+    if (Number(api.settings.get(USAGE_ACTIVE_LOCK_KEY, 0)) === slot) {
+      usageActiveSlotSent = slot;
+      return Promise.resolve(null);
+    }
+    if (usageActiveFailSlot === slot && now < usageActiveRetryAt) return Promise.resolve(null);
+    usageActiveSlotSent = slot;
+    usageActivePromise = (async function () {
+      try {
+        const res = await fetch(USAGE_API + '/hit/' + USAGE_NAMESPACE + '/' + usageActiveKey(slot), {
+          cache: 'no-store',
+        });
+        if (!res.ok) throw new Error('usage HTTP ' + res.status);
+        const data = await res.json();
+        api.settings.set(USAGE_ACTIVE_LOCK_KEY, slot);
+        const n = Number(data && data.value);
+        if (Number.isFinite(n) && n >= 0) {
+          api.settings.set(USAGE_ACTIVE_CACHE_KEY, { count: n, slot, at: Date.now() });
+          return n;
+        }
+        return null;
+      } catch (err) {
+        usageActiveSlotSent = 0;
+        usageActiveFailSlot = slot;
+        usageActiveRetryAt = Date.now() + 10000;
+        return null;
+      } finally {
+        usageActivePromise = null;
+      }
+    })();
+    return usageActivePromise;
+  }
+
+  function scheduleActiveHeartbeat() {
+    if (usageActiveTimer) clearTimeout(usageActiveTimer);
+    const now = Date.now();
+    const next = (usageActiveSlot(now) + 1) * USAGE_ACTIVE_SLOT_MS;
+    const delay = Math.max(50, next - now + usageActiveJitter(api.member || {}));
+    usageActiveTimer = setTimeout(function () {
+      usageActiveTimer = null;
+      if (!memberAccessOk()) return;
+      sendActiveHeartbeat().then(scheduleActiveHeartbeat, scheduleActiveHeartbeat);
+    }, delay);
+  }
+
+  function ensureActiveHeartbeat() {
+    if (!memberAccessOk()) return;
+    if (!usageActiveTimer) scheduleActiveHeartbeat();
+    sendActiveHeartbeat();
+  }
+
+  async function reportUsage(rec) {
+    if (usageDone || !membershipRecordOk(rec) || !rec.userId) return;
+    if (usagePromise) return usagePromise;
+    const now = Date.now();
+    if (usageLastTry && now - usageLastTry < USAGE_RETRY_MS) return;
+    usageLastTry = now;
+    const key = usageKey(rec.userId);
+    usagePromise = (async function () {
+      try {
+        const hit = await fetch(USAGE_API + '/hit/' + USAGE_NAMESPACE + '/' + key, {
+          cache: 'no-store',
+        });
+        if (!hit.ok) throw new Error('usage HTTP ' + hit.status);
+        const data = await hit.json();
+        if (data && Number(data.value) === 1) usagePendingTotal = true;
+        if (usagePendingTotal) {
+          const total = await fetch(USAGE_API + '/hit/' + USAGE_NAMESPACE + '/' + USAGE_TOTAL_KEY, {
+            cache: 'no-store',
+          });
+          if (!total.ok) throw new Error('usage HTTP ' + total.status);
+          await total.json().catch(function () {
+            return null;
+          });
+          usagePendingTotal = false;
+        }
+        usageDone = true;
+      } catch (err) {
+        /* retry later; counting must never block spicekit */
+      } finally {
+        usagePromise = null;
+      }
+    })();
+    return usagePromise;
+  }
+
+  api.isOwner = function () {
+    return memberIsOwner(api.member);
+  };
+
+  api.getActiveUserCount = async function () {
+    if (!memberIsOwner(api.member) || !memberAccessOk()) return null;
+    try {
+      await sendActiveHeartbeat();
+    } catch (err) {
+      /* counting must never break the owner UI */
+    }
+    const slot = usageActiveSlot(Date.now());
+    try {
+      const res = await fetch(USAGE_API + '/get/' + USAGE_NAMESPACE + '/' + usageActiveKey(slot), {
+        cache: 'no-store',
+      });
+      if (res.status === 404) {
+        api.settings.set(USAGE_ACTIVE_CACHE_KEY, { count: 0, slot, at: Date.now() });
+        return 0;
+      }
+      if (!res.ok) throw new Error('usage HTTP ' + res.status);
+      const data = await res.json();
+      const n = Number(data && data.value);
+      if (!Number.isFinite(n) || n < 0) throw new Error('invalid usage count');
+      api.settings.set(USAGE_ACTIVE_CACHE_KEY, { count: n, slot, at: Date.now() });
+      return n;
+    } catch (err) {
+      const cached = api.settings.get(USAGE_ACTIVE_CACHE_KEY, null);
+      if (cached && Number(cached.slot) === slot && Number.isFinite(Number(cached.count))) {
+        return Number(cached.count);
+      }
+      return null;
+    }
+  };
+
+  api.getUsageCount = async function () {
+    if (!memberIsOwner(api.member)) return null;
+    try {
+      if (usagePromise) await usagePromise;
+      else await reportUsage(api.member);
+    } catch (err) {
+      /* ignore */
+    }
+    try {
+      const res = await fetch(USAGE_API + '/get/' + USAGE_NAMESPACE + '/' + USAGE_TOTAL_KEY, {
+        cache: 'no-store',
+      });
+      if (res.status === 404) {
+        api.settings.set(USAGE_CACHE_KEY, { count: 0, at: Date.now() });
+        return 0;
+      }
+      if (!res.ok) throw new Error('usage HTTP ' + res.status);
+      const data = await res.json();
+      const n = Number(data && data.value);
+      if (!Number.isFinite(n) || n < 0) throw new Error('invalid usage count');
+      api.settings.set(USAGE_CACHE_KEY, { count: n, at: Date.now() });
+      return n;
+    } catch (err) {
+      const cached = api.settings.get(USAGE_CACHE_KEY, null);
+      if (cached && Number.isFinite(Number(cached.count))) return Number(cached.count);
+      return null;
+    }
+  };
+
   function mergeMemberRecord() {
     const baked = normalizeMemberRecord(window.__spicekitMember || null);
     const stored = api.settings.get(MEMBER_LOCAL_KEY, null);
@@ -1192,6 +1408,8 @@
     memberReason = null;
     memberOffline.value = false;
     memberLastError = null;
+    reportUsage(next);
+    ensureActiveHeartbeat();
     if (wasLocked) {
       const el = document.getElementById('spicekit-member');
       const status = el ? el.querySelector('.sk-mem-status') : null;
@@ -1375,6 +1593,8 @@
       memberReason = null;
       memberOffline.value = false;
       memberLastError = null;
+      reportUsage(rec);
+      ensureActiveHeartbeat();
       const el = document.getElementById('spicekit-member');
       const status = el ? el.querySelector('.sk-mem-status') : null;
       if (status) {
@@ -3144,6 +3364,10 @@
   // Membership is checked before plugins start too: a non-member or someone
   // who left the server gets the lock screen, not themes or plugins.
   if (!memberAccessOk()) lockForMembership(memberReason || initialMemberReason(api.member));
+  else {
+    reportUsage(api.member);
+    ensureActiveHeartbeat();
+  }
 
   // Refresh the check right after launch, often while left open, and when the
   // window is brought back to the front so a new release locks old builds fast.
