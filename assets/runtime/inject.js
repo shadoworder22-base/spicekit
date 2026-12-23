@@ -314,7 +314,7 @@
   let lastRaw = null;
   let trackTimer = null;
 
-  api.version = '0.28.10';
+  api.version = '0.28.11';
   api.catalog = catalog;
 
   /* ---------- toast ---------- */
@@ -902,9 +902,9 @@
     if (reason === 'login_expired') {
       return {
         title: 'Discord authorization revoked',
-        lead: 'Your Discord authorization was revoked or expired, so Spotify is locked. Join the Discord server first, then run spicekit login again to authorize.',
+        lead: 'Your Discord authorization was revoked or expired, so Spotify is locked. Run spicekit login again to authorize - your server membership is checked automatically.',
         steps: memberAuthSteps(),
-        showJoin: true,
+        showJoin: false,
         retry: 'Check authorization',
         action: 'handoff',
       };
@@ -912,18 +912,18 @@
     if (reason === 'not_logged_in') {
       return {
         title: 'Authorize spicekit with Discord',
-        lead: 'spicekit needs Discord authorization to unlock. Join the Discord server first, then run spicekit login to authorize.',
+        lead: 'spicekit needs your Discord authorization to check your server membership and unlock Spotify. If your account is already in the server, authorizing is all you need to do.',
         steps: memberAuthSteps(),
-        showJoin: true,
+        showJoin: false,
         retry: 'Check authorization',
         action: 'handoff',
       };
     }
     return {
-      title: 'Verify your Discord membership',
-      lead: 'spicekit only works for members of the spicekit Discord server. Join the server first; Discord authorization is accepted only after membership is confirmed.',
+      title: 'Authorize spicekit with Discord',
+      lead: 'spicekit needs your Discord authorization to check whether your account is in the server. Run spicekit login to authorize - membership is checked automatically.',
       steps: memberAuthSteps(),
-      showJoin: true,
+      showJoin: false,
       retry: 'Check authorization',
       action: 'handoff',
     };
@@ -932,23 +932,22 @@
   function memberAuthSteps() {
     return [
       '<li><span class="sk-mem-n">1</span><div class="sk-mem-step">',
-      '<b>Join the Discord server first</b>',
-      '<span>Use the invite <a href="' + MEMBER_INVITE + '" target="_blank" rel="noopener">discord.gg/u6jFsJWPB8</a> if you are not in it yet. Membership is free.</span>',
-      '</div></li>',
-      '<li><span class="sk-mem-n">2</span><div class="sk-mem-step">',
       '<b>Authorize with Discord</b>',
       '<div class="sk-mem-cmd"><code>spicekit login</code><button type="button" data-member="copy">Copy</button></div>',
-      '<span>Press the Windows key, type PowerShell, open it, paste the command and press Enter. Your browser opens Discord to approve the check. If the account is not in the server, authorization is not saved and Spotify stays locked.</span>',
+      '<span>Press the Windows key, type PowerShell, open it, paste the command and press Enter. Your browser opens Discord to approve the check.</span>',
       '</div></li>',
-      '<li><span class="sk-mem-n">3</span><div class="sk-mem-step">',
-      '<b>Check server membership and unlock</b>',
-      '<span>After Discord confirms you are in the server, Spotify unlocks automatically. If it is still locked, click <em>Check authorization</em> below - no restart needed.</span>',
+      '<li><span class="sk-mem-n">2</span><div class="sk-mem-step">',
+      '<b>Membership is checked automatically</b>',
+      '<span>Once you approve, spicekit checks the server membership for that Discord account and unlocks Spotify automatically if it is a member. If Spotify is still locked, click <em>Check authorization</em> below - no restart needed. If Discord confirms the account is not in the server, you will see the join prompt.</span>',
       '</div></li>',
     ].join('');
   }
 
   function renderMembershipScreen(el) {
     const copy = memberReasonCopy(memberReason);
+    const fineText = copy.showJoin
+      ? 'spicekit locks automatically if your Discord authorization is revoked or your account leaves the server. Invite: <code>discord.gg/u6jFsJWPB8</code>'
+      : 'spicekit locks automatically if your Discord authorization is revoked or your account is confirmed not to be in the server.';
     el.innerHTML = [
       '<div class="sk-mem-card">',
       '<span class="sk-mem-kicker">Members only</span>',
@@ -962,7 +961,7 @@
       '<button type="button" class="sk-mem-retry" data-member="' + copy.action + '">' + copy.retry + '</button>',
       '</div>',
       '<p class="sk-mem-status" aria-live="polite"></p>',
-      '<p class="sk-mem-fine">spicekit locks automatically if your Discord authorization is revoked or your account leaves the server. Invite: <code>discord.gg/u6jFsJWPB8</code></p>',
+      '<p class="sk-mem-fine">' + fineText + '</p>',
       '</div>',
     ].join('');
   }
@@ -1010,7 +1009,7 @@
           );
           freshStatus.textContent = hasSavedLogin && memberReason && memberReason !== 'not_logged_in'
             ? memberUiMessage(memberReason)
-            : 'Not authorized yet. Join the Discord server first, then run "spicekit login" to authorize. Authorization is only saved if that account is in the server.';
+            : 'Not authorized yet. Run "spicekit login", then click "Check authorization". Your server membership is checked automatically when you authorize.';
           freshStatus.className = 'sk-mem-status bad';
         }
       });

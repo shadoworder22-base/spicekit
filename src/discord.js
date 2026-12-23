@@ -316,7 +316,7 @@ async function fetchGuildListMembership(token) {
 
 // Errors from Discord (429/5xx/network) must never be mistaken for
 // "not in the server". Retry transient failures a few times before giving up.
-async function fetchMembershipWithRetry(token, attempts = 3) {
+async function fetchMembershipWithRetry(token, attempts = 5) {
   let lastErr = null;
   for (let i = 0; i < attempts; i++) {
     try {
@@ -327,7 +327,7 @@ async function fetchMembershipWithRetry(token, attempts = 3) {
       if (!(err && (err.temporary || err.network))) throw err;
       lastErr = err;
       if (i < attempts - 1) {
-        await new Promise((resolve) => setTimeout(resolve, 600 * (i + 1)));
+        await new Promise((resolve) => setTimeout(resolve, 700 * (i + 1)));
       }
     }
   }
@@ -588,19 +588,18 @@ function login(options = {}) {
           membership = await fetchMembershipWithRetry(token.access_token);
         } catch (err) {
           // Could not ask Discord right now - never call this "not in server"
-          // and never keep the unverified authorization.
-          clearAuth();
+          // and never keep the unverified authorization. Leave any previously
+          // saved login alone; it is not replaced by this failed attempt.
           replyPage(
             res,
             502,
             'Could not verify membership',
-            'Discord did not answer the server check, so the authorization was not saved. Wait a moment and run <code>spicekit login</code> again.'
+            'Discord did not answer the server check, so the new authorization was not saved. Wait a moment and run <code>spicekit login</code> again.'
           );
           finish(new Error('Could not verify Discord membership right now. Run "spicekit login" again.'));
           return;
         }
         if (membership.status === 401) {
-          clearAuth();
           replyPage(
             res,
             502,
@@ -620,18 +619,16 @@ function login(options = {}) {
             try {
               again = await fetchMembershipWithRetry(token.access_token);
             } catch {
-              clearAuth();
               replyPage(
                 res,
                 502,
                 'Could not verify membership',
-                'Discord did not answer the server check, so the authorization was not saved. Wait a moment and run <code>spicekit login</code> again.'
+                'Discord did not answer the server check, so the new authorization was not saved. Wait a moment and run <code>spicekit login</code> again.'
               );
               finish(new Error('Could not verify Discord membership right now. Run "spicekit login" again.'));
               return;
             }
             if (again.status === 401) {
-              clearAuth();
               replyPage(
                 res,
                 502,
